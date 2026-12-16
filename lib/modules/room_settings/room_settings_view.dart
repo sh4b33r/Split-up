@@ -164,6 +164,28 @@ class RoomSettingsView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                 children: [
                   _Header(c: c, room: room).enter(context),
+                  const SizedBox(height: 12),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Obx(() {
+                      final muted = c.auth.profile.value?.mutedRooms.contains(c.roomId) ?? false;
+                      return SwitchListTile(
+                        secondary: Icon(muted ? Icons.notifications_off_outlined : Icons.notifications_active_outlined),
+                        title: const Text(
+                          'Notifications from this room',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          muted ? 'Muted: they only appear in your inbox' : 'Requests, payments and reminders',
+                        ),
+                        value: !muted,
+                        onChanged: (on) => Ui.attempt(
+                          () => Get.find<NotificationRepo>().muteRoom(c.uid, c.roomId, !on),
+                          success: on ? 'Notifications on' : 'Room muted',
+                        ),
+                      );
+                    }),
+                  ).enter(context, index: 1),
                   if (manager) ...[
                     const SectionTitle('Invite people'),
                     _InviteCard(c: c, room: room).enter(context, index: 1),

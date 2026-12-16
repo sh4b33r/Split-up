@@ -11,7 +11,24 @@ DateTime? _time(dynamic v) => v is Timestamp ? v.toDate() : null;
 List<String> _strings(dynamic v) => v is List ? v.whereType<String>().toList() : const [];
 
 class AppUser {
-  AppUser({required this.uid, required this.name, this.emailLower, this.phone, this.photoUrl});
+  AppUser({
+    required this.uid,
+    required this.name,
+    this.emailLower,
+    this.phone,
+    this.photoUrl,
+    this.notifyPrefs = const {},
+    this.mutedRooms = const [],
+  });
+
+  /// Push switches per kind (requests, payments, reminders, comments, summary).
+  /// Missing means on.
+  final Map<String, bool> notifyPrefs;
+
+  /// Rooms whose notifications are not pushed (they still reach the inbox).
+  final List<String> mutedRooms;
+
+  bool wants(String category) => notifyPrefs[category] ?? true;
   final String uid;
   final String name;
   final String? emailLower;
@@ -26,6 +43,11 @@ class AppUser {
       emailLower: d['emailLower'] as String?,
       phone: d['phone'] as String?,
       photoUrl: d['photoUrl'] as String?,
+      notifyPrefs: {
+        for (final e in (d['notifyPrefs'] as Map<String, dynamic>? ?? const {}).entries)
+          if (e.value is bool) e.key: e.value as bool,
+      },
+      mutedRooms: _strings(d['mutedRooms']),
     );
   }
 }

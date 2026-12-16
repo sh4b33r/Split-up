@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/services/inbox_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/money.dart';
@@ -49,6 +50,8 @@ class SplitDetailController extends RoomScope {
       split.value = s;
     });
     watch(Get.find<SplitRepo>().comments(roomId, splitId), comments.assignAll);
+    // Opening the bill counts as reading its notifications.
+    Get.find<InboxService>().markReadForSplit(splitId);
     watch(Get.find<ShareRepo>().shares(roomId, splitId), shares.assignAll);
     watch(Get.find<RoomRepo>().activity(roomId, splitId: splitId, limit: 50), history.assignAll);
   }

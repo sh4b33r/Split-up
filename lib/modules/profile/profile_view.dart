@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../app/routes/app_routes.dart';
 import '../../core/services/api.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/storage_service.dart';
@@ -172,6 +173,17 @@ class ProfileView extends GetView<ProfileController> {
                 ),
               ),
               if (!setup) ...[
+                const SizedBox(height: 12),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Choose what reaches your phone'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Get.toNamed(Routes.notificationSettings),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: controller.signOut,

@@ -8,7 +8,6 @@ import 'package:get/get.dart';
 
 import '../../app/app_config.dart';
 import '../../app/routes/app_routes.dart';
-import '../utils/ui.dart';
 
 /// Push notifications through Firebase Cloud Messaging.
 ///
@@ -34,6 +33,7 @@ class PushService extends GetxService {
     try {
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission();
+      await messaging.setForegroundNotificationPresentationOptions(alert: false, badge: true, sound: false);
       if (settings.authorizationStatus == AuthorizationStatus.denied) return;
       // The server sends to FCM registration tokens (see functions/src/notify.ts),
       // so the token API is used here rather than the newer installation-id one.
@@ -42,12 +42,8 @@ class PushService extends GetxService {
       _subs
         // ignore: deprecated_member_use
         ..add(messaging.onTokenRefresh.listen(_save))
-        ..add(
-          FirebaseMessaging.onMessage.listen((m) {
-            final n = m.notification;
-            if (n != null) Ui.toast([n.title, n.body].whereType<String>().join('\n'));
-          }),
-        )
+        // In the foreground the in-app banner (InboxService) shows it, so no
+        // second system notification is shown.
         ..add(FirebaseMessaging.onMessageOpenedApp.listen((m) => open(m.data)));
       final initial = await messaging.getInitialMessage();
       if (initial != null) open(initial.data);

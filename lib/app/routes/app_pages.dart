@@ -5,6 +5,7 @@ import '../../modules/auth/auth_view.dart';
 import '../../modules/home/home_view.dart';
 import '../../modules/join_room/join_room_view.dart';
 import '../../modules/notifications/notifications_view.dart';
+import '../../modules/profile/notification_settings_view.dart';
 import '../../modules/profile/profile_view.dart';
 import '../../modules/recurring/recurring_view.dart';
 import '../../modules/room/create_room_view.dart';
@@ -69,6 +70,7 @@ class AppPages {
       binding: BindingsBuilder(() => Get.lazyPut(() => NotificationsController())),
       middlewares: _guard,
     ),
+    GetPage(name: Routes.notificationSettings, page: () => const NotificationSettingsView(), middlewares: _guard),
     // Room screens create their own controller (see Scoped), so the same
     // screen can be open for two rooms at once.
     GetPage(

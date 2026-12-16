@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/push_service.dart';
@@ -51,6 +52,11 @@ class NotificationsView extends GetView<NotificationsController> {
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
+          IconButton(
+            tooltip: 'Notification settings',
+            onPressed: () => Get.toNamed(Routes.notificationSettings),
+            icon: const Icon(Icons.tune_rounded),
+          ),
           Obx(
             () => controller.hasUnread
                 ? TextButton(onPressed: controller.markAllRead, child: const Text('Mark all read'))

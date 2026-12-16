@@ -7,6 +7,7 @@ abstract class Routes {
   static const createRoom = '/create-room';
   static const join = '/join';
   static const notifications = '/notifications';
+  static const notificationSettings = '/settings/notifications';
 
   static const roomPattern = '/room/:roomId';
   static const roomSettingsPattern = '/room/:roomId/settings';

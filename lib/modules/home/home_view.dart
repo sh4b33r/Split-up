@@ -10,6 +10,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/services/api.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/deep_link_service.dart';
+import '../../core/services/inbox_service.dart';
 import '../../core/services/push_service.dart';
 import '../../core/utils/live_controller.dart';
 import '../../core/utils/money.dart';
@@ -42,7 +43,8 @@ class HomeController extends LiveController {
     }, onError: (_) => roomsLoaded.value = true);
     watch(Get.find<ShareRepo>().iOwe(uid), owe.assignAll);
     watch(Get.find<ShareRepo>().owedToMe(uid), owed.assignAll);
-    watch(Get.find<NotificationRepo>().inbox(uid), (v) => unread.value = v.where((n) => !n.read).length);
+    unread.value = Get.find<InboxService>().unread.value;
+    watch(Get.find<InboxService>().unread.stream, (v) => unread.value = v);
     _watchInvites();
     ever<bool>(auth.emailVerified, (_) => _watchInvites());
   }

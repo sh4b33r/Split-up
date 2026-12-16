@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/services/api.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/deep_link_service.dart';
+import '../../core/services/inbox_service.dart';
 import '../../core/services/push_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../data/repositories/repositories.dart';
@@ -21,6 +22,7 @@ class InitialBinding extends Bindings {
     Get.put(ShareRepo(), permanent: true);
     Get.put(InviteRepo(), permanent: true);
     Get.put(NotificationRepo(), permanent: true);
+    Get.put(InboxService(), permanent: true);
     Get.put(AuthService(), permanent: true);
     Get.put(DeepLinkService(), permanent: true);
     Get.put(SessionController(), permanent: true);
@@ -47,11 +49,13 @@ class SessionController extends GetxController {
       case AuthStatus.loading:
         break;
       case AuthStatus.signedOut:
+        Get.find<InboxService>().stop();
         if (current != Routes.auth) Get.offAllNamed(Routes.auth);
       case AuthStatus.needsProfile:
         if (current != Routes.profileSetup) Get.offAllNamed(Routes.profileSetup);
       case AuthStatus.ready:
         Get.find<PushService>().start(_auth.uid);
+        Get.find<InboxService>().start(_auth.uid);
         if (_entryRoutes.contains(current) || current.isEmpty) Get.offAllNamed(Routes.home);
     }
   }

@@ -103,6 +103,16 @@ class InviteRepo {
 }
 
 class NotificationRepo {
+  /// Push on or off for one kind of notification.
+  Future<void> setPref(String uid, String category, bool on) => _db.doc('users/$uid').set({
+    'notifyPrefs': {category: on},
+  }, SetOptions(merge: true));
+
+  /// Mute or unmute a room's push notifications.
+  Future<void> muteRoom(String uid, String roomId, bool muted) => _db.doc('users/$uid').set({
+    'mutedRooms': muted ? FieldValue.arrayUnion([roomId]) : FieldValue.arrayRemove([roomId]),
+  }, SetOptions(merge: true));
+
   CollectionReference<Map<String, dynamic>> _col(String uid) => _db.collection('users/$uid/notifications');
 
   Stream<List<AppNotification>> inbox(String uid) =>
