@@ -2,9 +2,9 @@ import { FieldPath, Transaction } from 'firebase-admin/firestore';
 import { PAYMENT_METHODS } from './config';
 import { notify } from './notify';
 import {
-  bad, callable, db, denied, FieldValue, id, isManager, loadRoomFor, logActivity,
-  memberNames, memberRef, money, notFound, optStr, precondition, Room, splitLabel,
-  splitRef, str,
+  addBalance, bad, callable, db, denied, FieldValue, id, isManager, loadRoomFor, logActivity,
+  memberNames, money, notFound, optStr, precondition, Room, splitLabel,
+  splitCurrency, splitRef, str,
 } from './util';
 
 // A share is always in one of three states:
@@ -63,8 +63,9 @@ function setSummary(tx: Transaction, c: Ctx, roomId: string, splitId: string, ta
 /** Moves the amount out of (paid) or back into (unpaid) both members' balances. */
 function applyBalance(tx: Transaction, c: Ctx, roomId: string, target: string, paid: boolean) {
   const amount = c.share.amountMinor as number;
-  tx.update(memberRef(roomId, target), { netMinor: FieldValue.increment(paid ? amount : -amount) });
-  tx.update(memberRef(roomId, c.split.paidBy), { netMinor: FieldValue.increment(paid ? -amount : amount) });
+  const currency = splitCurrency(c.split, c.room);
+  addBalance(tx, roomId, target, currency, paid ? amount : -amount);
+  addBalance(tx, roomId, c.split.paidBy, currency, paid ? -amount : amount);
 }
 
 async function notifySettled(c: Ctx, roomId: string, splitId: string) {
@@ -108,6 +109,7 @@ export const markPaid = callable(async (uid, data) => {
       splitId,
       splitTitle: ctx.label,
       amountMinor: ctx.share.amountMinor,
+      currency: ctx.share.currency ?? null,
     });
     return ctx;
   });
@@ -115,7 +117,7 @@ export const markPaid = callable(async (uid, data) => {
   await notify([c.split.paidBy], {
     type: 'share_marked',
     title: c.label,
-    body: `${names[uid]} marked ${money(c.share.amountMinor, c.room.currency)} as paid. Confirm?`,
+    body: `${names[uid]} marked ${money(c.share.amountMinor, splitCurrency(c.split, c.room))} as paid. Confirm?`,
     roomId,
     splitId,
   });
@@ -150,6 +152,7 @@ export const confirmShare = callable(async (uid, data) => {
       targetUserId: target,
       targetName: names[target],
       amountMinor: ctx.share.amountMinor,
+      currency: ctx.share.currency ?? null,
     });
     return { c: ctx, settled: done };
   });
@@ -158,7 +161,7 @@ export const confirmShare = callable(async (uid, data) => {
     await notify([target], {
       type: 'share_confirmed',
       title: c.label,
-      body: `${names[uid]} confirmed your payment of ${money(c.share.amountMinor, c.room.currency)}`,
+      body: `${names[uid]} confirmed your payment of ${money(c.share.amountMinor, splitCurrency(c.split, c.room))}`,
       roomId,
       splitId,
     });
@@ -190,6 +193,7 @@ export const rejectShare = callable(async (uid, data) => {
       targetUserId: target,
       targetName: names[target],
       amountMinor: ctx.share.amountMinor,
+      currency: ctx.share.currency ?? null,
       detail: reason,
     });
     return ctx;
@@ -234,6 +238,7 @@ export const markPaidDirect = callable(async (uid, data) => {
       targetUserId: target,
       targetName: names[target],
       amountMinor: ctx.share.amountMinor,
+      currency: ctx.share.currency ?? null,
     });
     return { c: ctx, settled: done };
   });
@@ -285,6 +290,7 @@ export const undoPaid = callable(async (uid, data) => {
       targetUserId: target,
       targetName: names[target],
       amountMinor: ctx.share.amountMinor,
+      currency: ctx.share.currency ?? null,
     });
     return ctx;
   });

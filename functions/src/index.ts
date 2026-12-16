@@ -6,7 +6,7 @@ export {
   removeMember, leaveRoom, transferOwnership, setRole, updateProfile,
 } from './rooms';
 export { inviteByEmail, respondInvite, cancelInvite } from './invites';
-export { createSplit, updateSplit, deleteSplit, updateRule } from './splits';
+export { createSplit, updateSplit, deleteSplit, updateRule, remindSplit } from './splits';
 export { markPaid, confirmShare, rejectShare, markPaidDirect, undoPaid } from './shares';
 export { generateRecurring, sendReminders, sendMonthlySummary } from './scheduled';
 export { settleUp, confirmAll } from './settle';

@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
-import { getFirestore, FieldValue, Transaction, WriteBatch } from 'firebase-admin/firestore';
+import { FieldPath, getFirestore, FieldValue, Transaction, WriteBatch } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { CURRENCIES, REGION, TIME_ZONE } from './config';
 
@@ -179,6 +179,21 @@ export function isManager(room: Room, uid: string): boolean {
   return room.ownerId === uid || room.adminIds.includes(uid);
 }
 
+/**
+ * Moves money into a member's balance for one currency. Positive: the room
+ * owes them more. Balances are kept per currency, because a room can have
+ * expenses in several currencies.
+ */
+export function addBalance(w: Writer, roomId: string, uid: string, currency: string, amountMinor: number): void {
+  if (amountMinor === 0) return;
+  (w as any).update(memberRef(roomId, uid), new FieldPath('balances', currency), FieldValue.increment(amountMinor));
+}
+
+/** "Rent" split currency, with old splits (before per-split currency) falling back to the room's. */
+export function splitCurrency(split: FirebaseFirestore.DocumentData, room: { currency: string }): string {
+  return (split.currency as string | undefined) || room.currency;
+}
+
 /** Display names for members of a room (falls back to "Someone"). */
 export async function memberNames(roomId: string, uids: string[]): Promise<Record<string, string>> {
   const unique = [...new Set(uids)];
@@ -200,6 +215,8 @@ export interface ActivityEntry {
   targetUserId?: string | null;
   targetName?: string | null;
   amountMinor?: number | null;
+  /** Currency of amountMinor; null means the room's. */
+  currency?: string | null;
   detail?: string | null;
 }
 
@@ -212,6 +229,7 @@ export function logActivity(w: Writer, roomId: string, entry: ActivityEntry): vo
     targetUserId: null,
     targetName: null,
     amountMinor: null,
+    currency: null,
     detail: null,
     ...entry,
     createdAt: FieldValue.serverTimestamp(),

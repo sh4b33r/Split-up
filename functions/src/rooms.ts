@@ -59,7 +59,7 @@ export const createRoom = callable(async (uid, data) => {
       displayName: profile.displayName,
       photoUrl: profile.photoUrl,
       status: 'active',
-      netMinor: 0,
+      balances: {},
       joinedAt: FieldValue.serverTimestamp(),
     });
     logActivity(batch, room.id, { type: 'room_created', actorId: uid, actorName: profile.displayName });
@@ -149,7 +149,7 @@ function addMember(
     photoUrl: profile.photoUrl,
     status: 'active',
     // Someone who rejoins keeps the balance they left with.
-    netMinor: existing.exists ? existing.data()!.netMinor ?? 0 : 0,
+    balances: existing.exists ? existing.data()!.balances ?? {} : {},
     joinedAt: FieldValue.serverTimestamp(),
   });
   tx.delete(roomRef(room.id).collection('joinRequests').doc(uid));

@@ -1,10 +1,11 @@
 import { Transaction } from 'firebase-admin/firestore';
 import { computeShares, ParticipantInput, ShareAmount, SPLIT_TYPES, SplitError, SplitType } from './calc';
+import { CURRENCIES } from './config';
 import { notify } from './notify';
 import {
   bad, callable, db, denied, FieldValue, id, int, isManager, isValidPeriod, loadRoomFor,
-  logActivity, memberNames, memberRef, money, notFound, optDate, optStr, periodLabel, precondition,
-  Room, roomRef, shortDate, splitLabel, splitRef, str, today, Writer,
+  addBalance, logActivity, memberNames, money, notFound, optDate, optStr, periodLabel, precondition,
+  Room, roomRef, shortDate, splitCurrency, splitLabel, splitRef, str, today, Writer,
 } from './util';
 
 /** "2026-12" -> "2027-01" */
@@ -29,6 +30,15 @@ export interface SplitInput {
   dueDate: string | null;
   note: string | null;
   receiptUrl: string | null;
+  /** The expense's own currency; null means the room's. */
+  currency: string | null;
+}
+
+/** Google Pay-style limit on people per split. */
+export const MAX_PEOPLE = 20;
+
+export function currencyOf(room: Room, input: { currency: string | null }): string {
+  return input.currency ?? room.currency;
 }
 
 /** Validates the money part of a split against the room and computes each share. */
@@ -52,7 +62,7 @@ function parseInput(data: any): SplitInput {
   const splitType = data.splitType as SplitType;
   if (!SPLIT_TYPES.includes(splitType)) bad('Split type is invalid.');
   if (!Array.isArray(data.participants) || data.participants.length === 0) bad('Pick at least one participant.');
-  if (data.participants.length > 50) bad('Too many participants.');
+  if (data.participants.length > MAX_PEOPLE) bad(`A split can have up to ${MAX_PEOPLE} people.`);
   const participants: ParticipantInput[] = data.participants.map((p: any) => {
     const out: ParticipantInput = { uid: id(p?.uid, 'Participant') };
     if (splitType !== 'equal') out.value = int(p?.value, 'Amount', 1, 10_000_000_000);
@@ -69,7 +79,14 @@ function parseInput(data: any): SplitInput {
     dueDate: optDate(data.dueDate, 'Due date'),
     note: optStr(data.note, 'Note', 500),
     receiptUrl,
+    currency: parseCurrency(data.currency),
   };
+}
+
+function parseCurrency(v: unknown): string | null {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string' || !(v in CURRENCIES)) bad('That currency is not supported.');
+  return v as string;
 }
 
 /**
@@ -87,8 +104,8 @@ export function writeSplit(
   recurring: { ruleId: string; periodKey: string } | null,
 ): void {
   const ref = splitRef(room.id, splitId);
+  const currency = currencyOf(room, input);
   const set = (r: FirebaseFirestore.DocumentReference, d: any) => (w as any).set(r, d);
-  const update = (r: FirebaseFirestore.DocumentReference, d: any) => (w as any).update(r, d);
   const shareSummary: Record<string, { amountMinor: number; status: string }> = {};
   const inputs: Record<string, number | null> = {};
   let owedToPayer = 0;
@@ -103,7 +120,7 @@ export function writeSplit(
       splitId,
       payerId: input.paidBy,
       amountMinor: a.amountMinor,
-      currency: room.currency,
+      currency,
       splitTitle: input.title,
       periodKey: recurring?.periodKey ?? null,
       dueDate: input.dueDate,
@@ -119,15 +136,15 @@ export function writeSplit(
     });
     if (!isPayer) {
       owedToPayer += a.amountMinor;
-      update(memberRef(room.id, a.uid), { netMinor: FieldValue.increment(-a.amountMinor) });
+      addBalance(w, room.id, a.uid, currency, -a.amountMinor);
     }
   }
-  update(memberRef(room.id, input.paidBy), { netMinor: FieldValue.increment(owedToPayer) });
+  addBalance(w, room.id, input.paidBy, currency, owedToPayer);
 
   set(ref, {
     title: input.title,
     totalMinor: input.totalMinor,
-    currency: room.currency,
+    currency,
     paidBy: input.paidBy,
     createdBy: actor.id,
     splitType: input.splitType,
@@ -150,6 +167,7 @@ export function writeSplit(
     splitId,
     splitTitle: splitLabel(input.title, recurring?.periodKey),
     amountMinor: input.totalMinor,
+    currency,
   });
 }
 
@@ -174,8 +192,8 @@ export async function notifyNewSplit(
           title: `New split: ${label}`,
           body:
             a.uid === input.paidBy
-              ? `You paid ${money(input.totalMinor, room.currency)} in "${room.name}"`
-              : `You owe ${money(a.amountMinor, room.currency)} to ${payerName}${due}`,
+              ? `You paid ${money(input.totalMinor, currencyOf(room, input))} in "${room.name}"`
+              : `${payerName} requested ${money(a.amountMinor, currencyOf(room, input))} from you${due}`,
           roomId: room.id,
           splitId,
         }),
@@ -220,7 +238,7 @@ export const createSplit = callable(async (uid, data) => {
       tx.set(ruleRef, {
         title: input.title,
         totalMinor: input.totalMinor,
-        currency: r.currency,
+        currency: currencyOf(r, input),
         paidBy: input.paidBy,
         createdBy: uid,
         splitType: input.splitType,
@@ -260,15 +278,16 @@ async function loadSplit(tx: Transaction, uid: string, roomId: string, splitId: 
 }
 
 /** Takes a split's unpaid shares back out of the members' balances. */
-function reverseBalances(tx: Transaction, roomId: string, split: FirebaseFirestore.DocumentData, shares: FirebaseFirestore.QueryDocumentSnapshot[]) {
+function reverseBalances(tx: Transaction, room: Room, split: FirebaseFirestore.DocumentData, shares: FirebaseFirestore.QueryDocumentSnapshot[]) {
+  const currency = splitCurrency(split, room);
   let owed = 0;
   for (const s of shares) {
     const d = s.data();
     if (d.status === 'paid') continue;
     owed += d.amountMinor;
-    tx.update(memberRef(roomId, s.id), { netMinor: FieldValue.increment(d.amountMinor) });
+    addBalance(tx, room.id, s.id, currency, d.amountMinor);
   }
-  if (owed > 0) tx.update(memberRef(roomId, split.paidBy), { netMinor: FieldValue.increment(-owed) });
+  addBalance(tx, room.id, split.paidBy, currency, -owed);
 }
 
 export const updateSplit = callable(async (uid, data) => {
@@ -292,6 +311,7 @@ export const updateSplit = callable(async (uid, data) => {
     const moneyChanged =
       input.paidBy !== split.paidBy ||
       input.totalMinor !== split.totalMinor ||
+      currencyOf(room, input) !== splitCurrency(split, room) ||
       amounts.length !== old.size ||
       amounts.some((a) => old.get(a.uid) !== a.amountMinor);
 
@@ -310,7 +330,7 @@ export const updateSplit = callable(async (uid, data) => {
       if (hasPaid) {
         precondition('Someone has already paid. Undo the paid shares before changing the amounts.');
       }
-      reverseBalances(tx, roomId, split, shares);
+      reverseBalances(tx, room, split, shares);
       for (const s of shares) tx.delete(s.ref);
       // Keep the original creator and creation time: only the content changes.
       writeSplitUpdate(tx, room, splitId, input, amounts, split);
@@ -322,6 +342,7 @@ export const updateSplit = callable(async (uid, data) => {
       splitId,
       splitTitle: label,
       amountMinor: input.totalMinor,
+      currency: currencyOf(room, input),
       detail: hasPaid ? 'Edited after a payment' : null,
     });
     return { room, amounts, moneyChanged, label, participantIds: split.participantIds as string[] };
@@ -336,7 +357,7 @@ export const updateSplit = callable(async (uid, data) => {
           notify([a.uid], {
             type: 'split_updated',
             title: room.name,
-            body: `${names[uid]} changed ${label}: you now owe ${money(a.amountMinor, room.currency)}`,
+            body: `${names[uid]} changed ${label}: you now owe ${money(a.amountMinor, currencyOf(room, input))}`,
             roomId,
             splitId,
           }),
@@ -367,6 +388,7 @@ function writeSplitUpdate(
   amounts: ShareAmount[], previous: FirebaseFirestore.DocumentData,
 ) {
   const ref = splitRef(room.id, splitId);
+  const currency = currencyOf(room, input);
   const shareSummary: Record<string, { amountMinor: number; status: string }> = {};
   const inputs: Record<string, number | null> = {};
   let owed = 0;
@@ -380,7 +402,7 @@ function writeSplitUpdate(
       splitId,
       payerId: input.paidBy,
       amountMinor: a.amountMinor,
-      currency: room.currency,
+      currency,
       splitTitle: input.title,
       periodKey: previous.periodKey ?? null,
       dueDate: input.dueDate,
@@ -396,13 +418,14 @@ function writeSplitUpdate(
     });
     if (!isPayer) {
       owed += a.amountMinor;
-      tx.update(memberRef(room.id, a.uid), { netMinor: FieldValue.increment(-a.amountMinor) });
+      addBalance(tx, room.id, a.uid, currency, -a.amountMinor);
     }
   }
-  tx.update(memberRef(room.id, input.paidBy), { netMinor: FieldValue.increment(owed) });
+  addBalance(tx, room.id, input.paidBy, currency, owed);
   tx.update(ref, {
     title: input.title,
     totalMinor: input.totalMinor,
+    currency,
     paidBy: input.paidBy,
     splitType: input.splitType,
     participantIds: amounts.map((a) => a.uid),
@@ -429,7 +452,7 @@ export const deleteSplit = callable(async (uid, data) => {
     if (shares.some((s) => s.id !== split.paidBy && s.data().status === 'paid')) {
       precondition('A split with paid shares cannot be deleted. Undo the paid shares first.');
     }
-    reverseBalances(tx, roomId, split, shares);
+    reverseBalances(tx, room, split, shares);
     for (const s of shares) tx.delete(s.ref);
     tx.delete(splitRef(roomId, splitId));
     const label = splitLabel(split.title, split.periodKey);
@@ -439,6 +462,7 @@ export const deleteSplit = callable(async (uid, data) => {
       actorName: names[uid],
       splitTitle: label,
       amountMinor: split.totalMinor,
+      currency: splitCurrency(split, room),
     });
     return { room, label, participantIds: split.participantIds as string[] };
   });
@@ -511,8 +535,10 @@ export const updateRule = callable(async (uid, data) => {
     const totalMinor = int(data.totalMinor, 'Total', 1, 10_000_000_000);
     const paidBy = data.paidBy === undefined ? rule.paidBy : id(data.paidBy, 'Paid by');
     computeFor(room, { totalMinor, paidBy, splitType, participants });
+    const currency = parseCurrency(data.currency);
     batch.update(ref, {
       totalMinor,
+      ...(currency ? { currency } : {}),
       paidBy,
       splitType,
       participants: participants.map((p) => ({ uid: p.uid, value: p.value ?? null })),
@@ -530,4 +556,45 @@ export const updateRule = callable(async (uid, data) => {
   }
   await batch.commit();
   return { ok: true };
+});
+
+/**
+ * Like "Remind" in a payment app: nudges everyone who still owes on a split.
+ * Whoever paid, the split creator or the room owner can send it, at most once
+ * every 6 hours per split.
+ */
+export const remindSplit = callable(async (uid, data) => {
+  const roomId = id(data.roomId, 'Room');
+  const splitId = id(data.splitId, 'Split');
+  const names = await memberNames(roomId, [uid]);
+  const result = await db.runTransaction(async (tx) => {
+    const room = await loadRoomFor(uid, roomId, tx);
+    const snap = await tx.get(splitRef(roomId, splitId));
+    if (!snap.exists) notFound('That split no longer exists.');
+    const s = snap.data()!;
+    if (s.paidBy !== uid && s.createdBy !== uid && !isManager(room, uid)) {
+      denied('Only whoever paid can send reminders.');
+    }
+    const last = s.lastRemindedAt?.toMillis?.() ?? 0;
+    if (Date.now() - last < 6 * 60 * 60 * 1000) {
+      precondition('You already sent a reminder for this. Try again in a few hours.');
+    }
+    const owing = Object.entries((s.shareSummary ?? {}) as Record<string, { amountMinor: number; status: string }>)
+      .filter(([who, sh]) => who !== s.paidBy && sh.status === 'unpaid');
+    if (owing.length === 0) precondition('Nobody owes anything on this split.');
+    tx.update(snap.ref, { lastRemindedAt: FieldValue.serverTimestamp() });
+    return { room, s, owing };
+  });
+  const { room, s, owing } = result;
+  const currency = splitCurrency(s, room);
+  const label = splitLabel(s.title, s.periodKey);
+  await Promise.all(owing.map(([who, sh]) =>
+    notify([who], {
+      type: 'reminder',
+      title: `Reminder: ${label}`,
+      body: `${names[uid]} is waiting for your ${money(sh.amountMinor, currency)}`,
+      roomId,
+      splitId,
+    })));
+  return { reminded: owing.length };
 });

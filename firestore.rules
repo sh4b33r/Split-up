@@ -17,14 +17,17 @@ service cloud.firestore {
     }
 
     // A user's private document. The profile is saved through the
-    // updateProfile function; the app itself may only add or remove its
-    // own push tokens.
+    // updateProfile function; the app itself may only change its own push
+    // tokens and notification settings.
+    function settingsOnly(keys) {
+      return keys.hasOnly(['fcmTokens', 'notifyPrefs', 'mutedRooms']);
+    }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['fcmTokens']);
+        && settingsOnly(request.resource.data.keys());
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
+        && settingsOnly(request.resource.data.diff(resource.data).affectedKeys());
 
       match /notifications/{notificationId} {
         allow read, delete: if signedIn() && request.auth.uid == uid;

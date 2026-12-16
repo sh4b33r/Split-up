@@ -45,6 +45,7 @@ export async function runRecurring(date: string = today()): Promise<number> {
         dueDate: addDays(runsOn, rule.dueAfterDays ?? 0),
         note: rule.note ?? null,
         receiptUrl: null,
+        currency: (rule.currency as string | undefined) ?? null,
       };
       const names = await memberNames(roomId, [rule.createdBy, rule.paidBy]);
 
@@ -144,24 +145,33 @@ export async function runMonthlySummary(date: string = today()): Promise<number>
     const splits = await room.ref.collection('splits')
       .where('createdAt', '>=', start).where('createdAt', '<', end).get();
     if (splits.empty) continue;
-    const spent = new Map<string, number>();
-    let roomTotal = 0;
+    // Everything is totalled per currency: a room can have expenses in several.
+    const roomTotals = new Map<string, number>();
+    const spent = new Map<string, Map<string, number>>();
     for (const s of splits.docs) {
       const d = s.data();
-      roomTotal += d.totalMinor;
+      const cur = (d.currency as string | undefined) || r.currency;
+      roomTotals.set(cur, (roomTotals.get(cur) ?? 0) + d.totalMinor);
       for (const [uid, share] of Object.entries((d.shareSummary ?? {}) as Record<string, any>)) {
-        spent.set(uid, (spent.get(uid) ?? 0) + share.amountMinor);
+        const mine = spent.get(uid) ?? new Map<string, number>();
+        mine.set(cur, (mine.get(cur) ?? 0) + share.amountMinor);
+        spent.set(uid, mine);
       }
     }
+    const list = (m: Map<string, number> | undefined) =>
+      m && m.size ? [...m].map(([c, v]) => money(v, c)).join(' + ') : money(0, r.currency);
     const members = await room.ref.collection('members').where('status', '==', 'active').get();
     for (const mem of members.docs) {
-      const mine = spent.get(mem.id) ?? 0;
-      const net = (mem.data().netMinor as number) ?? 0;
-      const balance = net < 0 ? ` You owe ${money(-net, r.currency)}.` : net > 0 ? ` You're owed ${money(net, r.currency)}.` : ' You\'re all settled.';
+      const balances = Object.entries((mem.data().balances ?? {}) as Record<string, number>).filter(([, v]) => v !== 0);
+      const owe = balances.filter(([, v]) => v < 0).map(([c, v]) => money(-v, c));
+      const owed = balances.filter(([, v]) => v > 0).map(([c, v]) => money(v, c));
+      const balance =
+        (owe.length ? ` You owe ${owe.join(' + ')}.` : '') + (owed.length ? ` You're owed ${owed.join(' + ')}.` : '') ||
+        " You're all settled.";
       await notify([mem.id], {
         type: 'monthly_summary',
         title: `${label} in ${r.name}`,
-        body: `${splits.size} bill${splits.size === 1 ? '' : 's'} totalling ${money(roomTotal, r.currency)}. Your share: ${money(mine, r.currency)}.${balance}`,
+        body: `${splits.size} bill${splits.size === 1 ? '' : 's'} totalling ${list(roomTotals)}. Your share: ${list(spent.get(mem.id))}.${balance}`,
         roomId: room.id,
       });
       sent++;

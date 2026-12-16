@@ -56,8 +56,9 @@ async function fails(p: Promise<unknown>, status: string, message?: RegExp) {
   });
 }
 
-const net = async (roomId: string, u: User) =>
-  (await db.doc(`rooms/${roomId}/members/${u.uid}`).get()).data()!.netMinor as number;
+/** A member's balance in one currency (QAR unless given). */
+const net = async (roomId: string, u: User, currency = 'QAR') =>
+  ((await db.doc(`rooms/${roomId}/members/${u.uid}`).get()).data()!.balances?.[currency] ?? 0) as number;
 const share = async (roomId: string, splitId: string, u: User) =>
   (await db.doc(`rooms/${roomId}/splits/${splitId}/shares/${u.uid}`).get()).data()!;
 const split = async (roomId: string, splitId: string) =>
@@ -65,26 +66,31 @@ const split = async (roomId: string, splitId: string) =>
 const inbox = async (u: User, type: string) =>
   (await db.collection(`users/${u.uid}/notifications`).where('type', '==', type).get()).docs.map((d) => d.data());
 
-/** Recomputes every balance from the shares and compares it with the cached netMinor. */
+/** Recomputes every balance, per currency, from the shares and compares it with the cached one. */
 async function assertBalances(roomId: string) {
-  const expected = new Map<string, number>();
+  const expected = new Map<string, number>(); // "uid|currency" -> minor units
+  const add = (uid: string, cur: string, v: number) => expected.set(`${uid}|${cur}`, (expected.get(`${uid}|${cur}`) ?? 0) + v);
   const splits = await db.collection(`rooms/${roomId}/splits`).get();
   for (const s of splits.docs) {
     const shares = await s.ref.collection('shares').get();
     for (const sh of shares.docs) {
       const d = sh.data();
       if (d.status === 'paid') continue;
-      expected.set(d.userId, (expected.get(d.userId) ?? 0) - d.amountMinor);
-      expected.set(d.payerId, (expected.get(d.payerId) ?? 0) + d.amountMinor);
+      add(d.userId, d.currency, -d.amountMinor);
+      add(d.payerId, d.currency, d.amountMinor);
     }
   }
   const members = await db.collection(`rooms/${roomId}/members`).get();
-  let sum = 0;
+  const sums = new Map<string, number>();
   for (const m of members.docs) {
-    assert.equal(m.data().netMinor, expected.get(m.id) ?? 0, `netMinor of ${m.data().displayName}`);
-    sum += m.data().netMinor;
+    const balances = (m.data().balances ?? {}) as Record<string, number>;
+    for (const cur of new Set([...Object.keys(balances), ...[...expected.keys()].map((k) => k.split('|')[1])])) {
+      const got = balances[cur] ?? 0;
+      assert.equal(got, expected.get(`${m.id}|${cur}`) ?? 0, `${cur} balance of ${m.data().displayName}`);
+      sums.set(cur, (sums.get(cur) ?? 0) + got);
+    }
   }
-  assert.equal(sum, 0, 'balances in a room always sum to zero');
+  for (const [cur, sum] of sums) assert.equal(sum, 0, `${cur} balances in a room always sum to zero`);
 }
 
 const stamp = Date.now();
@@ -151,7 +157,7 @@ test('add a split: rent 3,000 equally, payer share is already Paid', async () =>
   const n = await inbox(rahul, 'split_created');
   assert.equal(n.length, 1);
   assert.equal(n[0].title, 'New split: Rent');
-  assert.match(n[0].body, /^You owe 1,000 QAR to Aj, due \d+ \w{3}$/);
+  assert.match(n[0].body, /^Aj requested 1,000 QAR from you, due \d+ \w{3}$/);
   assert.equal((await inbox(aj, 'split_created')).length, 0, 'the creator is not notified');
 
   internet = (await call(rahul, 'createSplit', {
@@ -451,6 +457,46 @@ test('settle up: pays the difference, confirm all clears it', async () => {
   const summaries = await inbox(rahul, 'monthly_summary');
   assert.ok(summaries.length > before);
   assert.ok(summaries.some((n) => n.title.endsWith('in Trip') && /bills totalling/.test(n.body)));
+});
+
+test('an expense in another currency keeps its own balance; remind nudges who owes', async () => {
+  const r = await call(aj, 'createRoom', { name: 'Holiday', currency: 'QAR', icon: '🏖️' });
+  const room3 = r.roomId;
+  await call(rahul, 'joinRoom', { codeOrToken: r.code });
+  const both = [{ uid: aj.uid }, { uid: rahul.uid }];
+  await fails(call(aj, 'createSplit', { roomId: room3, title: 'X', totalMinor: 100, paidBy: aj.uid, splitType: 'equal', participants: both, currency: 'XYZ' }), 'INVALID_ARGUMENT');
+  const usd = (await call(aj, 'createSplit', {
+    roomId: room3, title: 'Museum', totalMinor: 5000, paidBy: aj.uid, splitType: 'equal', participants: both, currency: 'USD',
+  })).splitId;
+  const qar = (await call(aj, 'createSplit', {
+    roomId: room3, title: 'Dinner', totalMinor: 20000, paidBy: aj.uid, splitType: 'equal', participants: both,
+  })).splitId;
+  assert.equal((await split(room3, usd)).currency, 'USD');
+  assert.equal((await share(room3, usd, rahul)).currency, 'USD');
+  assert.equal(await net(room3, rahul, 'USD'), -2500);
+  assert.equal(await net(room3, rahul, 'QAR'), -10000);
+  assert.ok((await inbox(rahul, 'split_created')).some((n) => n.body === 'Aj requested 25 USD from you'));
+  await assertBalances(room3);
+
+  // Settling up in QAR leaves the USD bill alone.
+  await call(rahul, 'settleUp', { roomId: room3, uid: aj.uid, currency: 'QAR' });
+  assert.equal((await share(room3, qar, rahul)).status, 'marked_paid');
+  assert.equal((await share(room3, usd, rahul)).status, 'unpaid');
+  await call(aj, 'confirmAll', { roomId: room3, uid: rahul.uid });
+  assert.equal(await net(room3, rahul, 'QAR'), 0);
+  assert.equal(await net(room3, rahul, 'USD'), -2500);
+  await assertBalances(room3);
+
+  // Remind: only whoever paid, at most every few hours.
+  await fails(call(rahul, 'remindSplit', { roomId: room3, splitId: usd }), 'PERMISSION_DENIED');
+  assert.equal((await call(aj, 'remindSplit', { roomId: room3, splitId: usd })).reminded, 1);
+  assert.ok((await inbox(rahul, 'reminder')).some((n) => n.body === 'Aj is waiting for your 25 USD'));
+  await fails(call(aj, 'remindSplit', { roomId: room3, splitId: usd }), 'FAILED_PRECONDITION', /already sent a reminder/);
+
+  // A split can have up to 20 people.
+  const many = Array.from({ length: 21 }, (_, i) => ({ uid: `u${i}` }));
+  await fails(call(aj, 'createSplit', { roomId: room3, title: 'Big', totalMinor: 2100, paidBy: aj.uid, splitType: 'equal', participants: many }),
+    'INVALID_ARGUMENT', /up to 20 people/);
 });
 
 test('unauthenticated calls are refused', async () => {
