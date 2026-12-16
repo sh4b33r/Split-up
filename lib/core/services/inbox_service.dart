@@ -245,7 +245,9 @@ class _BannerState extends State<_Banner> with SingleTickerProviderStateMixin {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Semantics(
                 liveRegion: true,
-                label: 'Notification',
+                button: true,
+                label: '${widget.n.title}. ${widget.n.body}',
+                hint: 'Opens it',
                 child: Dismissible(
                   key: ValueKey(widget.n.id),
                   direction: DismissDirection.up,

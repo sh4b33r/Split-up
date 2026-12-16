@@ -103,9 +103,18 @@ class HomeController extends LiveController {
   List<Share> get toConfirm => owed.where((s) => s.status == ShareStatus.markedPaid).toList();
 
   /// My balance in one room: what I'm owed minus what I owe.
-  int netIn(String roomId) =>
-      owed.where((s) => s.roomId == roomId).fold<int>(0, (a, s) => a + s.amountMinor) -
-      owe.where((s) => s.roomId == roomId).fold<int>(0, (a, s) => a + s.amountMinor);
+  /// My balance in one room, per currency: what I'm owed minus what I owe.
+  Map<String, int> netsIn(String roomId) {
+    final out = <String, int>{};
+    for (final s in owed.where((s) => s.roomId == roomId)) {
+      out[s.currency] = (out[s.currency] ?? 0) + s.amountMinor;
+    }
+    for (final s in owe.where((s) => s.roomId == roomId)) {
+      out[s.currency] = (out[s.currency] ?? 0) - s.amountMinor;
+    }
+    out.removeWhere((_, v) => v == 0);
+    return out;
+  }
 
   Future<void> respond(Invite invite, bool accept) async {
     if (busyInvite.value != null) return;
@@ -230,7 +239,7 @@ class HomeView extends GetView<HomeController> {
                 else if (rooms.isEmpty)
                   const _NoRooms().enter(context, index: i++)
                 else
-                  for (final r in rooms) _RoomTile(room: r, net: controller.netIn(r.id)).enter(context, index: i++),
+                  for (final r in rooms) _RoomTile(room: r, nets: controller.netsIn(r.id)).enter(context, index: i++),
               ],
             );
           }),
@@ -515,15 +524,18 @@ class RoomIcon extends StatelessWidget {
 }
 
 class _RoomTile extends StatelessWidget {
-  const _RoomTile({required this.room, required this.net});
+  const _RoomTile({required this.room, required this.nets});
   final Room room;
-  final int net;
+  /// Balance per currency; the biggest is shown, the rest as "+1 more".
+  final Map<String, int> nets;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = StatusColors.of(context);
     final people = '${room.memberIds.length} ${room.memberIds.length == 1 ? 'person' : 'people'}';
+    final main = nets.isEmpty ? null : nets.entries.reduce((a, b) => a.value.abs() >= b.value.abs() ? a : b);
+    final net = main?.value ?? 0;
     final color = net == 0 ? theme.colorScheme.onSurfaceVariant : (net < 0 ? c.owe : c.owed);
     final bg = net == 0 ? theme.colorScheme.surfaceContainerHighest : (net < 0 ? c.oweContainer : c.owedContainer);
     return Padding(
@@ -565,11 +577,16 @@ class _RoomTile extends StatelessWidget {
                     net == 0 ? 'All settled' : (net < 0 ? 'You owe' : "You're owed"),
                     style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
                   ),
-                  if (net != 0)
+                  if (main != null)
                     MoneyCountUp(
                       minor: net.abs(),
-                      currency: room.currency,
+                      currency: main.key,
                       style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800),
+                    ),
+                  if (nets.length > 1)
+                    Text(
+                      '+${nets.length - 1} more',
+                      style: theme.textTheme.labelSmall?.copyWith(color: color),
                     ),
                 ],
               ),
