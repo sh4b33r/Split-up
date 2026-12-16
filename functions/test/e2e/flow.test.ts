@@ -499,6 +499,28 @@ test('an expense in another currency keeps its own balance; remind nudges who ow
     'INVALID_ARGUMENT', /up to 20 people/);
 });
 
+test('delete account: blocked while money is open or a shared room is owned; then everything goes', async () => {
+  const del = await signUp(`del${stamp}@example.com`, 'Dee');
+  const own = await call(del, 'createRoom', { name: 'Solo', currency: 'QAR', icon: '🎓' });
+  const shared = await call(aj, 'createRoom', { name: 'Shared', currency: 'QAR', icon: '🏢' });
+  await call(del, 'joinRoom', { codeOrToken: shared.code });
+  const bill = (await call(aj, 'createSplit', {
+    roomId: shared.roomId, title: 'Snacks', totalMinor: 1000, paidBy: aj.uid, splitType: 'equal',
+    participants: [{ uid: aj.uid }, { uid: del.uid }],
+  })).splitId;
+  await fails(call(del, 'deleteAccount', { confirm: 'nope' }), 'FAILED_PRECONDITION', /Type DELETE/);
+  await fails(call(del, 'deleteAccount', { confirm: 'DELETE' }), 'FAILED_PRECONDITION', /Settle up in "Shared"/);
+  await call(aj, 'markPaidDirect', { roomId: shared.roomId, splitId: bill, uid: del.uid });
+  assert.deepEqual(await call(del, 'deleteAccount', { confirm: 'DELETE' }), { ok: true });
+  assert.equal((await db.doc(`rooms/${own.roomId}`).get()).exists, false, 'their solo room is gone');
+  assert.equal((await db.doc(`roomCodes/${own.code}`).get()).exists, false);
+  assert.ok(!(await db.doc(`rooms/${shared.roomId}`).get()).data()!.memberIds.includes(del.uid));
+  assert.equal((await db.doc(`rooms/${shared.roomId}/members/${del.uid}`).get()).data()!.status, 'left');
+  assert.equal((await db.doc(`users/${del.uid}`).get()).exists, false);
+  await assert.rejects(getAuth().getUser(del.uid));
+  await assertBalances(shared.roomId);
+});
+
 test('unauthenticated calls are refused', async () => {
   const res = await fetch(`${FN}/createRoom`, {
     method: 'POST',

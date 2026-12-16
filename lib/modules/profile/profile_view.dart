@@ -52,6 +52,27 @@ class ProfileController extends GetxController {
     return ok == true;
   }
 
+  Future<void> deleteAccount() async {
+    final typed = await Ui.prompt(
+      title: 'Delete your account?',
+      message: 'Your profile, notifications and rooms where you are the only member are deleted. '
+          'You need to be settled up everywhere first. Type DELETE to confirm.',
+      hint: 'DELETE',
+      confirmLabel: 'Delete account',
+      maxLength: 10,
+    );
+    if (typed == null) return;
+    if (typed.trim() != 'DELETE') return Ui.toast('Type DELETE in capitals to confirm.', error: true);
+    final ok = await Ui.attempt(() async {
+      await _api.deleteAccount();
+      return true;
+    }, busy: busy);
+    if (ok == true) {
+      await auth.signOut();
+      Ui.toast('Your account was deleted');
+    }
+  }
+
   Future<void> signOut() async {
     if (await Ui.confirm(
       title: 'Sign out?',
@@ -189,6 +210,12 @@ class ProfileView extends GetView<ProfileController> {
                   onPressed: controller.signOut,
                   icon: const Icon(Icons.logout),
                   label: const Text('Sign out'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                  onPressed: controller.deleteAccount,
+                  child: const Text('Delete account'),
                 ),
               ],
             ],

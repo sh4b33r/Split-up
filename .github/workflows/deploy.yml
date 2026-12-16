@@ -1,0 +1,58 @@
+# Deploys to the Firebase project on every push to main (and on demand):
+# Cloud Functions, Firestore rules and indexes, Storage rules and the web app
+# on Firebase Hosting (which also serves invite links).
+#
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a
+# Google Cloud service account allowed to deploy. See README "Deploying".
+name: Deploy to Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - run: npm ci
+        working-directory: functions
+      - run: flutter pub get
+      - name: Build the web app
+        run: flutter build web --release --no-web-resources-cdn
+      - name: Write the service account key
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first (see README, Deploying)."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+      - name: Deploy
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: >
+          npx --yes firebase-tools@15 deploy
+          --project split-up-cd996
+          --only functions,firestore,storage,hosting
+          --non-interactive --force
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

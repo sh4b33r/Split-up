@@ -26,7 +26,7 @@ class AppConfig {
   static String inviteLink(String token) => 'https://$inviteHost/j/$token';
 
   /// Must match the application ID / bundle ID (change both before publishing).
-  static const appId = 'com.example.splitup';
+  static const appId = 'com.splitroom.app';
 
   static const defaultCurrency = 'QAR';
 }

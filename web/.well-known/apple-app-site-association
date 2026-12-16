@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appIDs": ["REPLACE_WITH_TEAM_ID.com.example.splitup"],
+        "appIDs": ["REPLACE_WITH_TEAM_ID.com.splitroom.app"],
         "components": [{ "/": "/j/*" }, { "/": "/__/auth/links*" }, { "/": "/finish-sign-in*" }]
       }
     ]

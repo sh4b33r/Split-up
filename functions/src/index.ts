@@ -11,3 +11,4 @@ export { markPaid, confirmShare, rejectShare, markPaidDirect, undoPaid } from '.
 export { generateRecurring, sendReminders, sendMonthlySummary } from './scheduled';
 export { settleUp, confirmAll } from './settle';
 export { addComment, deleteComment } from './comments';
+export { deleteAccount } from './account';

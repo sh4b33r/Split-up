@@ -50,6 +50,9 @@ class Api extends GetxService {
   Future<void> updateProfile({required String name, String? phone, String? photoUrl}) =>
       _call('updateProfile', {'name': name, 'phone': phone ?? '', 'photoUrl': photoUrl});
 
+  /// Deletes the account and its data. Refused while money is still open.
+  Future<void> deleteAccount() => _call('deleteAccount', {'confirm': 'DELETE'});
+
   // ---- rooms ---------------------------------------------------------------
 
   Future<String> createRoom({required String name, required String currency, required String icon}) async =>

@@ -185,7 +185,7 @@ the monthly summary, and rejecting signed-out calls.
     in Project settings.
 
 Before publishing, change the application ID / bundle ID from
-`com.example.splitup` to your own (and update it in the two `.well-known`
+`com.splitroom.app` to your own (and update it in the two `.well-known`
 files).
 
 ## Changing things

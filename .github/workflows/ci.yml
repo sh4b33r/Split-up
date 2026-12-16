@@ -1,0 +1,43 @@
+# Checks every push and pull request: Flutter analyzer and tests, backend unit
+# tests, and the backend end-to-end tests on the Firebase emulators.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.5
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - name: End-to-end tests on the Firebase emulators
+        run: npx --yes firebase-tools@15 emulators:exec --project demo-splitup --only auth,firestore,functions "cd functions && node --test lib/test/e2e/*.test.js"
+        working-directory: .
