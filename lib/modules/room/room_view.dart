@@ -9,7 +9,6 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/routes/app_routes.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/utils/date_utils.dart';
-import '../../core/utils/debts.dart';
 import '../../core/utils/money.dart';
 import '../../core/utils/ui.dart';
 import '../../core/widgets/motion.dart';
@@ -86,10 +85,24 @@ class RoomController extends RoomScope {
 
   List<Split> get settled => splits.where((s) => s.settled && _matches(s)).toList();
 
-  /// My balance in this room.
-  int get myNet => member(uid).netMinor;
+  /// The currency to headline: my biggest balance, or the room's own.
+  String get mainCurrency {
+    final open = member(uid).openCurrencies;
+    if (open.isEmpty) return currency;
+    return open.reduce((a, b) => member(uid).balance(a).abs() >= member(uid).balance(b).abs() ? a : b);
+  }
 
-  List<PairBalance> get pairs => Debts.pairsFor(uid, splits);
+  /// My balance in the headline currency.
+  int get myNet => member(uid).balance(mainCurrency);
+
+  /// My balances in any other currencies, e.g. "+25 USD".
+  String get otherBalances {
+    final me = member(uid);
+    return Money.balances({
+      for (final c in me.openCurrencies)
+        if (c != mainCurrency) c: me.balance(c),
+    }, zero: '');
+  }
 
   void toggleSearch() {
     searching.toggle();
@@ -296,7 +309,8 @@ class _Header extends StatelessWidget {
     final colors = StatusColors.of(context);
     return Obx(() {
       final net = c.myNet;
-      final people = [...c.activeMembers, ...c.members.where((m) => !m.isActive && m.netMinor != 0)];
+      final others = c.otherBalances;
+      final people = [...c.activeMembers, ...c.members.where((m) => !m.isActive && m.hasBalance)];
       final label = net == 0 ? "You're all square here" : (net > 0 ? 'You get back' : 'You owe');
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,7 +332,7 @@ class _Header extends StatelessWidget {
                         const SizedBox(height: 4),
                         MoneyCountUp(
                           minor: net,
-                          currency: c.currency,
+                          currency: c.mainCurrency,
                           absolute: true,
                           style: const TextStyle(
                             color: Colors.white,
@@ -328,6 +342,8 @@ class _Header extends StatelessWidget {
                           ),
                           currencyStyle: TextStyle(color: Brand.onHeroMuted, fontSize: 15, fontWeight: FontWeight.w700),
                         ),
+                        if (others.isNotEmpty)
+                          Text('and $others', style: TextStyle(color: Brand.onHeroMuted, fontSize: 13)),
                       ],
                     ),
                   ),
@@ -357,7 +373,10 @@ class _Header extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
                 final m = people[i];
-                final n = m.netMinor;
+                // Colour by the headline currency; every currency is listed.
+                final n = m.balance(c.mainCurrency) != 0
+                    ? m.balance(c.mainCurrency)
+                    : (m.hasBalance ? m.balance(m.openCurrencies.first) : 0);
                 final color = n == 0 ? theme.colorScheme.onSurfaceVariant : (n > 0 ? colors.owed : colors.owe);
                 return Container(
                   padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
@@ -379,13 +398,8 @@ class _Header extends StatelessWidget {
                           if (n == 0)
                             Text('settled', style: theme.textTheme.labelSmall?.copyWith(color: color))
                           else
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(text: n > 0 ? '+ ' : '− '),
-                                  TextSpan(text: Money.format(n.abs(), c.currency)),
-                                ],
-                              ),
+                            Text(
+                              Money.balances(m.balances),
                               style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w800),
                             ),
                         ],

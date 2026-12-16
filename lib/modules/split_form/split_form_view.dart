@@ -50,6 +50,15 @@ class SplitFormController extends RoomScope {
   final endPeriod = RxnString();
   final ready = false.obs;
 
+  /// The expense's currency. Null means the room's.
+  final pickedCurrency = RxnString();
+
+  /// Like Google Pay, a split can have up to 20 people.
+  static const maxPeople = 20;
+
+  @override
+  String get currency => pickedCurrency.value ?? super.currency;
+
   /// Bumped on every keystroke so the live preview recalculates.
   final tick = 0.obs;
 
@@ -84,7 +93,7 @@ class SplitFormController extends RoomScope {
 
   void _defaults() {
     if (ready.value || members.isEmpty) return;
-    selected.addAll(activeMembers.map((m) => m.uid));
+    selected.addAll(activeMembers.take(maxPeople).map((m) => m.uid));
     ready.value = true;
   }
 
@@ -99,6 +108,7 @@ class SplitFormController extends RoomScope {
     total.text = Money.editable(s.totalMinor, s.currency);
     note.text = s.note ?? '';
     paidBy.value = s.paidBy;
+    pickedCurrency.value = s.currency;
     type.value = s.splitType;
     selected.addAll(s.participantIds);
     dueDate.value = s.dueDate;
@@ -220,7 +230,22 @@ class SplitFormController extends RoomScope {
 
   void toggle(String id, bool on) {
     if (moneyLocked) return;
+    if (on && selected.length >= maxPeople) {
+      Ui.toast('A split can have up to $maxPeople people.', error: true);
+      return;
+    }
     on ? selected.add(id) : selected.remove(id);
+  }
+
+  Future<void> pickCurrency() async {
+    if (moneyLocked) return;
+    final picked = await Get.bottomSheet<String>(
+      _CurrencySheet(current: currency, roomCurrency: super.currency),
+      isScrollControlled: true,
+    );
+    if (picked == null || picked == currency) return;
+    pickedCurrency.value = picked;
+    tick.value++; // amounts are re-read with the new number of decimals
   }
 
   void setType(SplitType t) {
@@ -306,6 +331,7 @@ class SplitFormController extends RoomScope {
           dueDate: dueDate.value,
           note: noteText,
           receiptUrl: receipt,
+          currency: currency,
         );
       } else {
         await api.createSplit(
@@ -318,6 +344,7 @@ class SplitFormController extends RoomScope {
           dueDate: dueDate.value,
           note: noteText,
           receiptUrl: receipt,
+          currency: currency,
           repeatDayOfMonth: repeat.value ? repeatDay.value : null,
           repeatDueAfterDays: after,
           repeatEndPeriod: repeat.value ? endPeriod.value : null,
@@ -327,7 +354,8 @@ class SplitFormController extends RoomScope {
     }, busy: busy);
     if (done == true) {
       Get.back();
-      Ui.toast(isEdit ? 'Split updated' : 'Split added');
+      final others = p.participants.where((x) => x.uid != paidBy.value).length;
+      Ui.toast(isEdit ? 'Split updated' : 'Request sent to $others ${others == 1 ? 'person' : 'people'}');
     }
   }
 
@@ -354,7 +382,7 @@ class SplitFormView extends StatelessWidget {
     return Scoped<SplitFormController>(
       create: () => SplitFormController(roomId, splitId: splitId),
       builder: (context, c) => Scaffold(
-        appBar: AppBar(title: Text(c.isEdit ? 'Edit split' : 'Add split')),
+        appBar: AppBar(title: Text(c.isEdit ? 'Edit split' : 'Split an expense')),
         body: SafeArea(
           child: Narrow(
             child: Obx(() {
@@ -370,7 +398,8 @@ class SplitFormView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Obx(
                 () => BusyButton(
-                  label: c.isEdit ? 'Save changes' : 'Save split',
+                  label: c.isEdit ? 'Save changes' : 'Send requests',
+                  icon: c.isEdit ? null : Icons.send_rounded,
                   busy: c.busy.value,
                   onPressed: c.ready.value ? c.save : null,
                 ),
@@ -437,11 +466,31 @@ class _Form extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AmountField(
-                  controller: c.total,
-                  currency: c.currency,
-                  label: 'Total',
-                  style: theme.textTheme.headlineSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: AmountField(
+                        key: ValueKey(c.currency), // new decimal rules when the currency changes
+                        controller: c.total,
+                        currency: c.currency,
+                        label: 'Total',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 64,
+                      child: OutlinedButton.icon(
+                        onPressed: c.pickCurrency,
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                        icon: const Icon(Icons.currency_exchange_rounded, size: 18),
+                        label: Text(c.currency, semanticsLabel: 'Currency ${c.currency}, change'),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -711,6 +760,72 @@ class _Receipt extends StatelessWidget {
         title: Text(c.receiptFile.value != null ? c.receiptFile.value!.name : 'Receipt attached'),
         subtitle: Text(c.receiptFile.value != null ? 'Uploads when you save' : 'Saved with this split'),
         trailing: IconButton(tooltip: 'Remove receipt', icon: const Icon(Icons.close), onPressed: c.clearReceipt),
+      ),
+    );
+  }
+}
+
+/// Choose the currency for one expense; the room's currency is listed first.
+class _CurrencySheet extends StatelessWidget {
+  const _CurrencySheet({required this.current, required this.roomCurrency});
+  final String current;
+  final String roomCurrency;
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = [roomCurrency, ...Money.currencies.keys.where((c) => c != roomCurrency)];
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Currency for this expense', style: theme.textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                'Balances are kept separately for each currency.',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final code in codes)
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: theme.colorScheme.primaryContainer,
+                        child: Text(
+                          code.substring(0, 2),
+                          style: TextStyle(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      title: Text(code, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        code == roomCurrency
+                            ? '${Money.names[code] ?? code} · room currency'
+                            : Money.names[code] ?? code,
+                      ),
+                      trailing: code == current
+                          ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
+                          : null,
+                      onTap: () => Get.back(result: code),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

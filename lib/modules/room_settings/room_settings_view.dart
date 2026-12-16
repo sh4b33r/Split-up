@@ -459,7 +459,15 @@ class _MemberTile extends StatelessWidget {
     final colors = StatusColors.of(context);
     final isOwner = member.uid == room.ownerId;
     final isAdmin = room.adminIds.contains(member.uid);
-    final net = member.netMinor;
+    final gets = [
+      for (final cur in member.openCurrencies)
+        if (member.balance(cur) > 0) Money.format(member.balance(cur), cur),
+    ];
+    final owes = [
+      for (final cur in member.openCurrencies)
+        if (member.balance(cur) < 0) Money.format(-member.balance(cur), cur),
+    ];
+    final net = owes.isNotEmpty ? -1 : (gets.isNotEmpty ? 1 : 0);
     final me = member.uid == c.uid;
 
     final actions = <PopupMenuEntry<String>>[
@@ -490,7 +498,10 @@ class _MemberTile extends StatelessWidget {
       subtitle: Text(
         net == 0
             ? 'Settled up'
-            : (net > 0 ? 'Gets back ${Money.format(net, room.currency)}' : 'Owes ${Money.format(-net, room.currency)}'),
+            : [
+                if (owes.isNotEmpty) 'Owes ${owes.join(' + ')}',
+                if (gets.isNotEmpty) 'Gets back ${gets.join(' + ')}',
+              ].join(' · '),
         style: TextStyle(color: net == 0 ? theme.colorScheme.onSurfaceVariant : (net > 0 ? colors.owed : colors.owe)),
       ),
       trailing: actions.isEmpty

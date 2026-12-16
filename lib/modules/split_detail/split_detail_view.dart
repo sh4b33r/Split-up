@@ -71,6 +71,27 @@ class SplitDetailController extends RoomScope {
 
   bool canDeleteComment(Comment c) => c.authorId == uid || isManager;
 
+  final reminding = false.obs;
+
+  /// Like Google Pay's "Remind": whoever paid nudges everyone who hasn't paid yet.
+  bool get canRemind {
+    final s = split.value;
+    if (s == null || s.settled) return false;
+    final allowed = s.paidBy == uid || s.createdBy == uid || isManager;
+    return allowed && s.shareSummary.entries.any((e) => e.key != s.paidBy && e.value.status == ShareStatus.unpaid);
+  }
+
+  int get unpaidCount {
+    final s = split.value;
+    if (s == null) return 0;
+    return s.shareSummary.entries.where((e) => e.key != s.paidBy && e.value.status == ShareStatus.unpaid).length;
+  }
+
+  Future<void> remind() async {
+    final n = await Ui.attempt(() => api.remindSplit(roomId, splitId), busy: reminding);
+    if (n != null) Ui.toast('Reminded $n ${n == 1 ? 'person' : 'people'}');
+  }
+
   Future<void> deleteComment(Comment c) async {
     final ok = await Ui.confirm(
       title: 'Delete this comment?',
@@ -365,6 +386,21 @@ class _BottomBar extends StatelessWidget {
               icon: Icons.check_rounded,
               busy: c.busy.value,
               onPressed: c.iPaid,
+            ).enter(context, dy: 0.3),
+          ],
+          if (mine == null && c.canRemind) ...[
+            const SizedBox(height: 10),
+            Obx(
+              () => SizedBox(
+                width: double.infinity,
+                child: PressScale(
+                  child: FilledButton.tonalIcon(
+                    onPressed: c.reminding.value ? null : c.remind,
+                    icon: const Icon(Icons.notifications_active_rounded),
+                    label: Text('Remind ${c.unpaidCount} ${c.unpaidCount == 1 ? 'person' : 'people'}'),
+                  ),
+                ),
+              ),
             ).enter(context, dy: 0.3),
           ],
         ],

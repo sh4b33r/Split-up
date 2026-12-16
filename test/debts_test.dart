@@ -4,19 +4,19 @@ import 'package:splitup/core/utils/split_calculator.dart';
 import 'package:splitup/data/models/models.dart';
 
 Split bill(String paidBy, Map<String, (int, ShareStatus)> shares, {bool settled = false}) => Split(
-      id: 'x',
-      roomId: 'r',
-      title: 't',
-      totalMinor: shares.values.fold(0, (s, v) => s + v.$1),
-      currency: 'QAR',
-      paidBy: paidBy,
-      createdBy: paidBy,
-      splitType: SplitType.equal,
-      participantIds: shares.keys.toList(),
-      inputs: const {},
-      shareSummary: {for (final e in shares.entries) e.key: ShareSummary(e.value.$1, e.value.$2)},
-      settled: settled,
-    );
+  id: 'x',
+  roomId: 'r',
+  title: 't',
+  totalMinor: shares.values.fold(0, (s, v) => s + v.$1),
+  currency: 'QAR',
+  paidBy: paidBy,
+  createdBy: paidBy,
+  splitType: SplitType.equal,
+  participantIds: shares.keys.toList(),
+  inputs: const {},
+  shareSummary: {for (final e in shares.entries) e.key: ShareSummary(e.value.$1, e.value.$2)},
+  settled: settled,
+);
 
 void main() {
   test('simplify: a chain becomes one payment', () {

@@ -80,15 +80,25 @@ class Member {
     required this.displayName,
     required this.role,
     required this.status,
-    required this.netMinor,
+    required this.balances,
     this.photoUrl,
   });
   final String uid;
   final String displayName;
   final String role; // owner, admin, member
   final String status; // active, left, removed
-  /// Cached balance: positive means the room owes them, negative means they owe.
-  final int netMinor;
+  /// Cached balance per currency: positive means the room owes them,
+  /// negative means they owe. A room can have expenses in several currencies.
+  final Map<String, int> balances;
+
+  int balance(String currency) => balances[currency] ?? 0;
+
+  /// Currencies with money still owed either way.
+  List<String> get openCurrencies => [
+    for (final e in balances.entries)
+      if (e.value != 0) e.key,
+  ];
+  bool get hasBalance => openCurrencies.isNotEmpty;
   final String? photoUrl;
 
   bool get isActive => status == 'active';
@@ -100,13 +110,15 @@ class Member {
       displayName: (d['displayName'] as String?) ?? 'Someone',
       role: (d['role'] as String?) ?? 'member',
       status: (d['status'] as String?) ?? 'active',
-      netMinor: (d['netMinor'] as num?)?.toInt() ?? 0,
+      balances: {
+        for (final e in (d['balances'] as Map<String, dynamic>? ?? const {}).entries) e.key: (e.value as num).toInt(),
+      },
       photoUrl: d['photoUrl'] as String?,
     );
   }
 
   static Member unknown(String uid) =>
-      Member(uid: uid, displayName: 'Someone', role: 'member', status: 'left', netMinor: 0);
+      Member(uid: uid, displayName: 'Someone', role: 'member', status: 'left', balances: const {});
 }
 
 enum ShareStatus {
@@ -400,6 +412,7 @@ class RecurringRule {
 
 class Activity {
   Activity({
+    this.currency,
     required this.id,
     required this.type,
     required this.actorId,
@@ -424,6 +437,9 @@ class Activity {
   final String? detail;
   final DateTime? createdAt;
 
+  /// Currency of [amountMinor]; null means the room's.
+  final String? currency;
+
   factory Activity.fromDoc(Doc doc) {
     final d = doc.data() ?? const {};
     return Activity(
@@ -438,6 +454,7 @@ class Activity {
       amountMinor: (d['amountMinor'] as num?)?.toInt(),
       detail: d['detail'] as String?,
       createdAt: _time(d['createdAt']),
+      currency: d['currency'] as String?,
     );
   }
 }

@@ -2,8 +2,9 @@ import '../../data/models/models.dart';
 
 /// What two people owe each other across the open bills in a room.
 class PairBalance {
-  PairBalance({required this.otherId});
+  PairBalance({required this.otherId, required this.currency});
   final String otherId;
+  final String currency;
 
   /// Still owed by me to them (unpaid or waiting for their confirmation).
   int iOwe = 0;
@@ -36,15 +37,16 @@ class Transfer {
 class Debts {
   Debts._();
 
-  /// Everyone I have open bills with, biggest balance first.
-  static List<PairBalance> pairsFor(String me, Iterable<Split> splits) {
+  /// Everyone I have open bills with in [currency], biggest balance first.
+  /// Each currency settles on its own.
+  static List<PairBalance> pairsFor(String me, Iterable<Split> splits, {String currency = 'QAR'}) {
     final map = <String, PairBalance>{};
     for (final s in splits) {
-      if (s.settled) continue;
+      if (s.settled || s.currency != currency) continue;
       if (s.paidBy == me) {
         for (final e in s.shareSummary.entries) {
           if (e.key == me || e.value.status == ShareStatus.paid) continue;
-          final p = map.putIfAbsent(e.key, () => PairBalance(otherId: e.key));
+          final p = map.putIfAbsent(e.key, () => PairBalance(otherId: e.key, currency: currency));
           p.theyOwe += e.value.amountMinor;
           if (e.value.status == ShareStatus.markedPaid) p.toConfirm += e.value.amountMinor;
           p.bills++;
@@ -52,7 +54,7 @@ class Debts {
       } else {
         final mine = s.shareSummary[me];
         if (mine == null || mine.status == ShareStatus.paid) continue;
-        final p = map.putIfAbsent(s.paidBy, () => PairBalance(otherId: s.paidBy));
+        final p = map.putIfAbsent(s.paidBy, () => PairBalance(otherId: s.paidBy, currency: currency));
         p.iOwe += mine.amountMinor;
         if (mine.status == ShareStatus.markedPaid) p.waiting += mine.amountMinor;
         p.bills++;

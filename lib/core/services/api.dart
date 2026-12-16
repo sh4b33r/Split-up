@@ -98,8 +98,10 @@ class Api extends GetxService {
     String? dueDate,
     String? note,
     String? receiptUrl,
+    String? currency,
   }) => {
     'roomId': roomId,
+    'currency': ?currency,
     'title': title,
     'totalMinor': totalMinor,
     'paidBy': paidBy,
@@ -122,6 +124,7 @@ class Api extends GetxService {
     String? dueDate,
     String? note,
     String? receiptUrl,
+    String? currency,
     int? repeatDayOfMonth,
     int repeatDueAfterDays = 0,
     String? repeatEndPeriod,
@@ -136,6 +139,7 @@ class Api extends GetxService {
       dueDate: dueDate,
       note: note,
       receiptUrl: receiptUrl,
+      currency: currency,
     );
     if (repeatDayOfMonth != null) {
       payload['repeat'] = {
@@ -158,6 +162,7 @@ class Api extends GetxService {
     String? dueDate,
     String? note,
     String? receiptUrl,
+    String? currency,
   }) => _call('updateSplit', {
     ..._splitPayload(
       roomId: roomId,
@@ -169,6 +174,7 @@ class Api extends GetxService {
       dueDate: dueDate,
       note: note,
       receiptUrl: receiptUrl,
+      currency: currency,
     ),
     'splitId': splitId,
   });
@@ -204,11 +210,28 @@ class Api extends GetxService {
 
   // ---- settle up & comments ------------------------------------------------
 
-  /// Clears everything between me and [uid]. Returns the net I paid (negative: received).
-  Future<int> settleUp(String roomId, String uid, {String method = 'cash', String? note}) async =>
-      ((await _call('settleUp', {'roomId': roomId, 'uid': uid, 'method': method, 'note': note}))['net'] as num?)
+  /// Clears everything between me and [uid] in one currency. Returns the net I paid (negative: received).
+  Future<int> settleUp(
+    String roomId,
+    String uid, {
+    required String currency,
+    String method = 'cash',
+    String? note,
+  }) async =>
+      ((await _call('settleUp', {
+                'roomId': roomId,
+                'uid': uid,
+                'currency': currency,
+                'method': method,
+                'note': note,
+              }))['net']
+              as num?)
           ?.toInt() ??
       0;
+
+  /// Nudges everyone who still owes on a split. Returns how many were reminded.
+  Future<int> remindSplit(String roomId, String splitId) async =>
+      ((await _call('remindSplit', {'roomId': roomId, 'splitId': splitId}))['reminded'] as num?)?.toInt() ?? 0;
 
   Future<int> confirmAll(String roomId, String uid) async =>
       ((await _call('confirmAll', {'roomId': roomId, 'uid': uid}))['count'] as num?)?.toInt() ?? 0;

@@ -26,6 +26,20 @@ class StatsController extends RoomScope {
   /// The month the user tapped in the chart; defaults to this month.
   final selected = RxnString();
 
+  /// Stats are per currency; this is the one being shown.
+  final pickedCurrency = RxnString();
+
+  /// Currencies used by any bill in the room, the room's own first.
+  List<String> get currencies {
+    final set = <String>{for (final s in splits) s.currency};
+    return [if (set.contains(super.currency) || set.isEmpty) super.currency, ...set.where((c) => c != super.currency)];
+  }
+
+  @override
+  String get currency => pickedCurrency.value ?? (currencies.isEmpty ? super.currency : currencies.first);
+
+  Iterable<Split> get inCurrency => splits.where((s) => s.currency == currency);
+
   @override
   void onInit() {
     super.onInit();
@@ -44,7 +58,7 @@ class StatsController extends RoomScope {
     return [
       for (final p in periods)
         () {
-          final inMonth = splits.where((s) => _periodOf(s) == p);
+          final inMonth = inCurrency.where((s) => _periodOf(s) == p);
           return MonthTotal(
             p,
             inMonth.fold(0, (a, s) => a + s.totalMinor),
@@ -58,14 +72,14 @@ class StatsController extends RoomScope {
   /// Who paid the most, across every bill in the room.
   List<MapEntry<String, int>> get payers {
     final totals = <String, int>{};
-    for (final s in splits) {
+    for (final s in inCurrency) {
       totals[s.paidBy] = (totals[s.paidBy] ?? 0) + s.totalMinor;
     }
     return totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   }
 
-  int get allTime => splits.fold(0, (a, s) => a + s.totalMinor);
-  int get myAllTime => splits.fold(0, (a, s) => a + (s.shareSummary[uid]?.amountMinor ?? 0));
+  int get allTime => inCurrency.fold(0, (a, s) => a + s.totalMinor);
+  int get myAllTime => inCurrency.fold(0, (a, s) => a + (s.shareSummary[uid]?.amountMinor ?? 0));
 }
 
 class StatsView extends StatelessWidget {
@@ -82,6 +96,7 @@ class StatsView extends StatelessWidget {
           child: Narrow(
             child: Obx(() {
               c.members.length;
+              c.pickedCurrency.value;
               if (!c.loaded.value) return const SkeletonList(count: 3, height: 140);
               if (c.splits.isEmpty) {
                 return const EmptyState(
@@ -101,6 +116,22 @@ class StatsView extends StatelessWidget {
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
                 children: [
+                  if (c.currencies.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final cur in c.currencies)
+                            ChoiceChip(
+                              label: Text(cur),
+                              selected: c.currency == cur,
+                              showCheckmark: false,
+                              onSelected: (_) => c.pickedCurrency.value = cur,
+                            ),
+                        ],
+                      ),
+                    ),
                   Row(
                     children: [
                       Expanded(
@@ -108,7 +139,7 @@ class StatsView extends StatelessWidget {
                           label: 'All bills',
                           value: c.allTime,
                           currency: c.currency,
-                          sub: '${c.splits.length} bills',
+                          sub: '${c.inCurrency.length} bills',
                         ),
                       ),
                       const SizedBox(width: 12),

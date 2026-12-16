@@ -18,6 +18,27 @@ class SettleController extends RoomScope {
   final loaded = false.obs;
   final busyWith = RxnString();
 
+  /// The currency being settled. Each currency settles on its own.
+  final selected = RxnString();
+
+  /// Currencies with open bills in this room, the room's own first.
+  List<String> get currencies {
+    final set = <String>{
+      for (final s in splits)
+        if (!s.settled) s.currency,
+    };
+    return [if (set.contains(super.currency)) super.currency, ...set.where((c) => c != super.currency)];
+  }
+
+  @override
+  String get currency {
+    final pick = selected.value;
+    if (pick != null) return pick;
+    final me = member(uid);
+    if (me.openCurrencies.isEmpty) return super.currency;
+    return me.openCurrencies.reduce((a, b) => me.balance(a).abs() >= me.balance(b).abs() ? a : b);
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -27,10 +48,10 @@ class SettleController extends RoomScope {
     }, onError: (_) => loaded.value = true);
   }
 
-  List<PairBalance> get pairs => Debts.pairsFor(uid, splits);
+  List<PairBalance> get pairs => Debts.pairsFor(uid, splits, currency: currency);
 
   /// Fewest payments that settle the whole room, from everyone's balance.
-  List<Transfer> get plan => Debts.simplify({for (final m in members) m.uid: m.netMinor});
+  List<Transfer> get plan => Debts.simplify({for (final m in members) m.uid: m.balance(currency)});
 
   Future<void> settleWith(PairBalance p) async {
     final name = member(p.otherId).displayName;
@@ -49,7 +70,7 @@ class SettleController extends RoomScope {
       if (!ok) return;
     }
     busyWith.value = p.otherId;
-    final net = await Ui.attempt(() => api.settleUp(roomId, p.otherId, method: method!));
+    final net = await Ui.attempt(() => api.settleUp(roomId, p.otherId, currency: p.currency, method: method!));
     busyWith.value = null;
     if (net == null) return;
     if (net > 0) {
@@ -89,12 +110,31 @@ class SettleView extends StatelessWidget {
               if (!c.loaded.value) return const SkeletonList(count: 3);
               final pairs = c.pairs;
               final plan = c.plan;
-              final myNet = c.member(c.uid).netMinor;
+              c.selected.value;
+              final myNet = c.member(c.uid).balance(c.currency);
+              final currencies = c.currencies;
               var i = 0;
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
                 children: [
                   _Summary(c: c, net: myNet).enter(context, index: i++),
+                  if (currencies.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final cur in currencies)
+                            ChoiceChip(
+                              label: Text(cur),
+                              selected: c.currency == cur,
+                              showCheckmark: false,
+                              onSelected: (_) => c.selected.value = cur,
+                            ),
+                        ],
+                      ),
+                    ),
                   if (pairs.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 24),

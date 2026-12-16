@@ -30,6 +30,36 @@ class Money {
 
   static int decimals(String currency) => currencies[currency] ?? 2;
 
+  /// Full names for the currency picker.
+  static const Map<String, String> names = {
+    'QAR': 'Qatari riyal',
+    'AED': 'UAE dirham',
+    'SAR': 'Saudi riyal',
+    'KWD': 'Kuwaiti dinar',
+    'BHD': 'Bahraini dinar',
+    'OMR': 'Omani rial',
+    'USD': 'US dollar',
+    'EUR': 'Euro',
+    'GBP': 'British pound',
+    'INR': 'Indian rupee',
+    'PKR': 'Pakistani rupee',
+    'BDT': 'Bangladeshi taka',
+    'LKR': 'Sri Lankan rupee',
+    'NPR': 'Nepalese rupee',
+    'PHP': 'Philippine peso',
+    'EGP': 'Egyptian pound',
+    'JPY': 'Japanese yen',
+  };
+
+  /// "+1,500 QAR · −25 USD" for a set of balances, or [zero] if all are settled.
+  static String balances(Map<String, int> b, {String zero = 'Settled up', bool signed = true}) {
+    final parts = [
+      for (final e in b.entries)
+        if (e.value != 0) '${signed ? (e.value > 0 ? '+' : '−') : ''}${format(e.value.abs(), e.key)}',
+    ];
+    return parts.isEmpty ? zero : parts.join(' · ');
+  }
+
   static int _scale(String currency) {
     var s = 1;
     for (var i = 0; i < decimals(currency); i++) {

@@ -13,7 +13,7 @@ import '../room/room_scope.dart';
 
 /// One sentence describing a log entry, e.g. "Aj confirmed Rahul's payment".
 String activityText(Activity a, String currency, {bool withSplit = true}) {
-  final amount = a.amountMinor == null ? '' : Money.format(a.amountMinor!, currency);
+  final amount = a.amountMinor == null ? '' : Money.format(a.amountMinor!, a.currency ?? currency);
   final split = a.splitTitle ?? 'a split';
   final target = a.targetName ?? 'someone';
   final forSplit = withSplit ? ' for $split' : '';
@@ -53,7 +53,9 @@ String activityText(Activity a, String currency, {bool withSplit = true}) {
           ? '${a.actorName} settled up with $target and received $amount'
           : '${a.actorName} settled up with $target and paid $amount';
     case 'share_confirmed_all':
-      return "${a.actorName} confirmed $target's payments of $amount (${a.detail ?? ''})";
+      return amount.isEmpty
+          ? "${a.actorName} confirmed $target's payments (${a.detail ?? ''})"
+          : "${a.actorName} confirmed $target's payments of $amount (${a.detail ?? ''})";
     case 'rule_skipped':
       return '${a.actorName} skipped ${a.detail ?? 'a month'} of $split';
     case 'rule_unskipped':

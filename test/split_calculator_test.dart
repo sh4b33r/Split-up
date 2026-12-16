@@ -6,8 +6,9 @@ import 'package:splitup/core/utils/money.dart';
 import 'package:splitup/core/utils/split_calculator.dart';
 
 List<int> amounts(List<ShareAmount> r) => r.map((x) => x.amountMinor).toList();
-List<ParticipantInput> p(List<int?> values) =>
-    [for (var i = 0; i < values.length; i++) ParticipantInput('u$i', values[i])];
+List<ParticipantInput> p(List<int?> values) => [
+  for (var i = 0; i < values.length; i++) ParticipantInput('u$i', values[i]),
+];
 List<ParticipantInput> eq(int n) => p(List.filled(n, null));
 
 void main() {
@@ -117,7 +118,10 @@ void main() {
 
   group('Invite links', () {
     test('extracts the token from https and app-scheme links', () {
-      expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/j/abcDEF123_-xyz0000')), 'abcDEF123_-xyz0000');
+      expect(
+        DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/j/abcDEF123_-xyz0000')),
+        'abcDEF123_-xyz0000',
+      );
       expect(DeepLinkService.tokenFrom(Uri.parse('splitup://j/abcDEF123_-xyz0000')), 'abcDEF123_-xyz0000');
       expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/room/abc')), isNull);
       expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/j/')), isNull);
