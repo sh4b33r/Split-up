@@ -37,6 +37,7 @@
                 <data android:scheme="https" android:host="split-up-f4f1d.firebaseapp.com" android:pathPrefix="/j/"/>
                 <!-- Passwordless sign-in links -->
                 <data android:scheme="https" android:host="split-up-f4f1d.web.app" android:pathPrefix="/__/auth/links"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.firebaseapp.com" android:pathPrefix="/__/auth/links"/>
                 <data android:scheme="https" android:host="split-up-f4f1d.web.app" android:pathPrefix="/finish-sign-in"/>
             </intent-filter>
             <!-- splitup://j/<token> -->
