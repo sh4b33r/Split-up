@@ -26,7 +26,7 @@ pay each other however you like, and keep track here.
 
 **Category:** Finance
 **Contact email:** CONTACT_EMAIL
-**Privacy policy:** https://split-up-cd996.web.app/privacy.html
+**Privacy policy:** https://split-up-f4f1d.web.app/privacy.html
 
 ## Data safety form
 

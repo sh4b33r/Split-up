@@ -1,6 +1,7 @@
 # Deploys to the Firebase project on every push to main (and on demand):
-# Cloud Functions, Firestore rules and indexes, Storage rules and the web app
-# on Firebase Hosting (which also serves invite links).
+# Cloud Functions, Firestore rules and indexes, Storage rules, and the small
+# Firebase Hosting site in hosting/ (privacy policy, invite and sign-in link
+# pages, and the files that let those links open the Android app).
 #
 # Needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the JSON key of a
 # Google Cloud service account allowed to deploy. See README "Deploying".
@@ -26,16 +27,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: functions/package-lock.json
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.5
-          channel: stable
-          cache: true
       - run: npm ci
         working-directory: functions
-      - run: flutter pub get
-      - name: Build the web app
-        run: flutter build web --release --no-web-resources-cdn
       - name: Write the service account key
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -50,7 +43,7 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: >
           npx --yes firebase-tools@15 deploy
-          --project split-up-cd996
+          --project split-up-f4f1d
           --only functions,firestore,storage,hosting
           --non-interactive --force
       - name: Remove the key

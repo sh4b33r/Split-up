@@ -119,12 +119,12 @@ void main() {
   group('Invite links', () {
     test('extracts the token from https and app-scheme links', () {
       expect(
-        DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/j/abcDEF123_-xyz0000')),
+        DeepLinkService.tokenFrom(Uri.parse('https://split-up-f4f1d.web.app/j/abcDEF123_-xyz0000')),
         'abcDEF123_-xyz0000',
       );
       expect(DeepLinkService.tokenFrom(Uri.parse('splitup://j/abcDEF123_-xyz0000')), 'abcDEF123_-xyz0000');
-      expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/room/abc')), isNull);
-      expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-cd996.web.app/j/')), isNull);
+      expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-f4f1d.web.app/room/abc')), isNull);
+      expect(DeepLinkService.tokenFrom(Uri.parse('https://split-up-f4f1d.web.app/j/')), isNull);
     });
   });
 }

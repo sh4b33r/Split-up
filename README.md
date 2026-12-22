@@ -7,16 +7,16 @@ and tracks each person's share from **Unpaid → Marked paid → Paid**. Monthly
 bills like rent repeat automatically, with reminders before and after the due
 date.
 
-- **App:** Flutter + GetX (Android, iOS, web)
+- **App:** Flutter + GetX, for Android (iOS works too; there is no web app)
 - **Backend:** Firebase — Auth, Firestore, Cloud Functions (TypeScript), Storage, Cloud Messaging
-- **Firebase project:** `split-up-cd996`
+- **Firebase project:** `split-up-f4f1d`
 
 ## What's in it
 
 | Area | Features |
 | --- | --- |
 | Delete account | Profile > Delete account (required by Google Play): allowed once you are settled up |
-| Account | **No-password sign-in**: Google (name and photo filled in, no profile step) or an emailed one-tap sign-in link; Apple on iPhone and web; email + password still available; profile name, photo, phone |
+| Account | **No-password sign-in**: Google (name and photo filled in, no profile step) or an emailed one-tap sign-in link; Apple on iPhone; email + password still available; profile name, photo, phone |
 | Rooms | Create (name, currency, icon); unique code without look-alike characters; share invite link; invite by email (waits for people who haven't signed up); approve new members; admins; transfer ownership; remove, leave; reset code and link |
 | Splits | Google Pay-style "Split an expense": up to 20 people, equal, exact amounts, percentages or shares (2:1:1) with a live per-person preview; **any currency per expense**; paid by anyone; due date; note; receipt photo; "Send requests" notifies everyone; edit and delete with the permission rules below |
 | Payments | Money moves outside the app (cash or transfer). "I've paid" with method, note and proof photo; the person who got the money confirms or rejects with a reason; mark paid directly for cash; undo; **Remind** everyone who hasn't paid; split shows Settled when everyone has paid |
@@ -129,7 +129,7 @@ the monthly summary, and rejecting signed-out calls.
 ## Going live
 
 App ID everywhere: **`com.splitroom.app`** (Android package and iOS bundle ID).
-Firebase project: **`split-up-cd996`**.
+Firebase project: **`split-up-f4f1d`**.
 
 ### 1. Firebase console
 
@@ -148,9 +148,8 @@ Firebase project: **`split-up-cd996`**.
    - **Apple app**, bundle ID `com.splitroom.app`. Download
      **`GoogleService-Info.plist`** into `ios/Runner/` (add it to the Runner
      target in Xcode) and add its `REVERSED_CLIENT_ID` as a URL scheme.
-   - **Web app**. Copy its config object.
    With those, `lib/firebase_options.dart` can be written (or run
-   `flutterfire configure --project=split-up-cd996`).
+   `flutterfire configure --project=split-up-f4f1d`).
 6. **Project settings > Cloud Messaging:** upload an **APNs key** for iPhone
    notifications. Android needs nothing more: the app creates the "Payment
    requests and updates" notification channel itself.
@@ -163,7 +162,7 @@ Firebase project: **`split-up-cd996`**.
 on every push to `main`. It needs one repository secret:
 
 1. Google Cloud console > IAM & Admin > Service Accounts (project
-   `split-up-cd996`) > **Create service account** `github-deploy` with roles
+   `split-up-f4f1d`) > **Create service account** `github-deploy` with roles
    **Firebase Admin**, **Cloud Functions Admin**, **Cloud Run Admin**,
    **Service Account User**, **Artifact Registry Administrator** and
    **Cloud Scheduler Admin**.
@@ -193,14 +192,19 @@ tests on the emulators for every push.
    `android/app/build.gradle.kts` and run `flutter build appbundle`.)
 4. Store listing, Data safety answers and content rating: see
    `docs/google-play-listing.md`. The privacy policy is served at
-   `https://split-up-cd996.web.app/privacy.html` (replace `CONTACT_EMAIL` in
-   `web/privacy.html` and the listing first).
+   `https://split-up-f4f1d.web.app/privacy.html` (replace `CONTACT_EMAIL` in
+   `hosting/privacy.html` and the listing first).
 
 ### 4. Invite links and sign-in links on phones
 
+Firebase Hosting serves only the small site in `hosting/` (there is no web
+app): the privacy policy, `/j/<code>` invite pages that open the app or send
+people to Google Play, the email sign-in landing page, and the files that let
+those links open the Android app directly.
+
 - Put the SHA-256 of your Play **app signing** key (Play Console > Setup > App
-  integrity) in `web/.well-known/assetlinks.json`.
-- Put your Apple Team ID in `web/.well-known/apple-app-site-association` and
+  integrity) in `hosting/.well-known/assetlinks.json`.
+- Put your Apple Team ID in `hosting/.well-known/apple-app-site-association` and
   turn on Associated Domains, Push Notifications and Sign in with Apple for the
   app ID in your Apple developer account.
 
