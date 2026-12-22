@@ -202,8 +202,10 @@ app): the privacy policy, `/j/<code>` invite pages that open the app or send
 people to Google Play, the email sign-in landing page, and the files that let
 those links open the Android app directly.
 
-- Put the SHA-256 of your Play **app signing** key (Play Console > Setup > App
-  integrity) in `hosting/.well-known/assetlinks.json`.
+- `hosting/.well-known/assetlinks.json` lists the SHA-256 of every key the app
+  is signed with. It has the debug key of the MacBook used for development; add
+  the SHA-256 of your Play **app signing** key (Play Console > Setup > App
+  integrity) as a second entry in `sha256_cert_fingerprints` before release.
 - Put your Apple Team ID in `hosting/.well-known/apple-app-site-association` and
   turn on Associated Domains, Push Notifications and Sign in with Apple for the
   app ID in your Apple developer account.
