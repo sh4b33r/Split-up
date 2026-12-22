@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "563425831871",
+    "project_id": "split-up-f4f1d",
+    "storage_bucket": "split-up-f4f1d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:563425831871:android:a65f078fea4fa28512cf0a",
+        "android_client_info": {
+          "package_name": "com.splitroom.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIL1GSc_K_AGFTp2JZzAXN5jvKq2ty5lU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
