@@ -11,7 +11,7 @@ export function inviteHost(): string {
   return `${project}.web.app`;
 }
 
-export const APP_NAME = 'SplitRoom';
+export const APP_NAME = 'SplitUp';
 
 /** Supported currencies and how many decimals their minor unit has. */
 export const CURRENCIES: Record<string, number> = {

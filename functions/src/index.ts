@@ -1,4 +1,4 @@
-// SplitRoom backend. Every write that touches money or membership goes through
+// SplitUp backend. Every write that touches money or membership goes through
 // one of these functions; clients can only read (see firestore.rules).
 
 export {

@@ -3,7 +3,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const appName = 'SplitRoom';
+  static const appName = 'SplitUp';
   static const tagline = 'Share a room. Split the bills. See who owes whom.';
 
   /// Run against the local Firebase emulators instead of the real project:

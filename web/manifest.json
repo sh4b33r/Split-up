@@ -1,6 +1,6 @@
 {
-    "name": "SplitRoom",
-    "short_name": "SplitRoom",
+    "name": "SplitUp",
+    "short_name": "SplitUp",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F6F7F3",

@@ -51,7 +51,7 @@ Future<void> main() async {
   if (kIsWeb && const bool.fromEnvironment('FORCE_SEMANTICS')) {
     SemanticsBinding.instance.ensureSemantics();
   }
-  runApp(const SplitRoomApp());
+  runApp(const SplitUpApp());
 }
 
 /// Uses lib/firebase_options.dart when it has been generated. Until then,
@@ -79,8 +79,8 @@ Future<void> _initFirebase() async {
   }
 }
 
-class SplitRoomApp extends StatelessWidget {
-  const SplitRoomApp({super.key});
+class SplitUpApp extends StatelessWidget {
+  const SplitUpApp({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -1,4 +1,4 @@
-# SplitRoom
+# SplitUp
 
 Share a room, split the bills, see who owes whom.
 
@@ -197,7 +197,7 @@ tests on the emulators for every push.
    `android/app/build.gradle.kts` and run `flutter build appbundle`.)
 4. Store listing, Data safety answers and content rating: see
    `docs/google-play-listing.md`. The privacy policy is served at
-   `https://split-up-f4f1d.web.app/privacy.html` (replace `CONTACT_EMAIL` in
+   `https://split-up-f4f1d.web.app/privacy.html` (replace `borntough0101@gmail.com` in
    `hosting/privacy.html` and the listing first).
 
 ### 4. Invite links and sign-in links on phones
