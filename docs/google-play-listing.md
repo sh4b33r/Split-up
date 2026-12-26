@@ -26,7 +26,8 @@ pay each other however you like, and keep track here.
 
 **Category:** Finance
 **Contact email:** CONTACT_EMAIL
-**Privacy policy:** https://split-up-f4f1d.web.app/privacy.html
+**Privacy policy:** https://split-up-f4f1d.web.app/privacy
+**Delete account URL (Data safety):** https://split-up-f4f1d.web.app/delete-account
 
 ## Data safety form
 

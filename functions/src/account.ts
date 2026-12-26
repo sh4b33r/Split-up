@@ -1,4 +1,5 @@
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 import * as logger from 'firebase-functions/logger';
 import { callable, db, FieldValue, logActivity, memberRef, precondition, roomRef, toRoom } from './util';
 
@@ -38,6 +39,7 @@ export const deleteAccount = callable(async (uid, data) => {
       await db.collection('roomCodes').doc(room.code).delete().catch(() => undefined);
       await db.collection('inviteTokens').doc(room.inviteToken).delete().catch(() => undefined);
       await db.recursiveDelete(roomRef(room.id));
+      await deleteFiles(`rooms/${room.id}/`); // receipts and payment proofs
       continue;
     }
     const me = await memberRef(room.id, uid).get();
@@ -61,7 +63,17 @@ export const deleteAccount = callable(async (uid, data) => {
     await Promise.all(invites.docs.map((d) => d.ref.delete()));
   }
   await db.recursiveDelete(db.collection('users').doc(uid));
+  await deleteFiles(`users/${uid}/`); // profile photos
   await db.collection('rateLimits').doc(uid).delete().catch(() => undefined);
   await getAuth().deleteUser(uid).catch((e) => logger.warn(`deleteAccount: auth user ${uid}`, e));
   return { ok: true };
 });
+
+/** Deletes every Storage file under a prefix. Never fails the account deletion. */
+async function deleteFiles(prefix: string): Promise<void> {
+  try {
+    await getStorage().bucket().deleteFiles({ prefix });
+  } catch (e) {
+    logger.warn(`deleteAccount: could not delete files under ${prefix}`, e);
+  }
+}
