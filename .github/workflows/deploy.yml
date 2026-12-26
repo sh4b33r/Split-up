@@ -11,6 +11,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: >-
+          What to deploy. "hosting" (the website: privacy policy, delete-account
+          and invite pages) works on the free Spark plan; anything with
+          "functions" needs the Blaze plan.
+        type: choice
+        default: functions,firestore,storage,hosting
+        options:
+          - functions,firestore,storage,hosting
+          - hosting
+          - hosting,firestore
 
 concurrency:
   group: deploy
@@ -44,7 +56,7 @@ jobs:
         run: >
           npx --yes firebase-tools@15 deploy
           --project split-up-f4f1d
-          --only functions,firestore,storage,hosting
+          --only ${{ inputs.only || 'functions,firestore,storage,hosting' }}
           --non-interactive --force
       - name: Remove the key
         if: always()

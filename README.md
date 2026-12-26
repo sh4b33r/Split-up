@@ -171,6 +171,11 @@ on every push to `main`. It needs one repository secret:
    secret** named **`FIREBASE_SERVICE_ACCOUNT`**, paste the whole JSON file.
 4. Merge into `main` (or run the workflow from the Actions tab).
 
+   **Still on the free Spark plan?** Actions > Deploy to Firebase > Run workflow,
+   and choose **`hosting`** under "What to deploy". That publishes the privacy
+   policy, delete-account, invite and sign-in pages, which Google Play needs.
+   Cloud Functions (rooms, bills, payments, notifications) need the Blaze plan.
+
 `.github/workflows/ci.yml` runs the analyzer, the app tests and the backend
 tests on the emulators for every push.
 
