@@ -3,7 +3,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const appName = 'SplitRoom';
+  static const appName = 'SplitUp';
   static const tagline = 'Share a room. Split the bills. See who owes whom.';
 
   /// Run against the local Firebase emulators instead of the real project:
@@ -18,7 +18,7 @@ class AppConfig {
   static const functionsRegion = 'us-central1';
 
   /// Host that serves invite links (Firebase Hosting for the project).
-  static const inviteHost = String.fromEnvironment('INVITE_HOST', defaultValue: 'split-up-cd996.web.app');
+  static const inviteHost = String.fromEnvironment('INVITE_HOST', defaultValue: 'split-up-f4f1d.web.app');
 
   /// Custom URL scheme that also opens the app: `splitup://j/<token>`
   static const inviteScheme = 'splitup';

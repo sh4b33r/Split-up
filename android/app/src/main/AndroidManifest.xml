@@ -3,7 +3,7 @@
     <!-- Push notifications on Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="SplitRoom"
+        android:label="SplitUp"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -27,17 +27,18 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Invite links https://split-up-cd996.web.app/j/<token> open the app.
+            <!-- Invite links https://split-up-f4f1d.web.app/j/<token> open the app.
                  Verified through web/.well-known/assetlinks.json on that host. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="split-up-cd996.web.app" android:pathPrefix="/j/"/>
-                <data android:scheme="https" android:host="split-up-cd996.firebaseapp.com" android:pathPrefix="/j/"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.web.app" android:pathPrefix="/j/"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.firebaseapp.com" android:pathPrefix="/j/"/>
                 <!-- Passwordless sign-in links -->
-                <data android:scheme="https" android:host="split-up-cd996.web.app" android:pathPrefix="/__/auth/links"/>
-                <data android:scheme="https" android:host="split-up-cd996.web.app" android:pathPrefix="/finish-sign-in"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.web.app" android:pathPrefix="/__/auth/links"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.firebaseapp.com" android:pathPrefix="/__/auth/links"/>
+                <data android:scheme="https" android:host="split-up-f4f1d.web.app" android:pathPrefix="/finish-sign-in"/>
             </intent-filter>
             <!-- splitup://j/<token> -->
             <intent-filter>

@@ -23,7 +23,7 @@
     }
   ],
   "hosting": {
-    "public": "build/web",
+    "public": "hosting",
     "ignore": [
       "firebase.json",
       "**/node_modules/**"
@@ -50,10 +50,15 @@
     ],
     "rewrites": [
       {
-        "source": "**",
-        "destination": "/index.html"
+        "source": "/j/**",
+        "destination": "/j.html"
+      },
+      {
+        "source": "/finish-sign-in",
+        "destination": "/signin.html"
       }
-    ]
+    ],
+    "cleanUrls": true
   },
   "emulators": {
     "auth": {

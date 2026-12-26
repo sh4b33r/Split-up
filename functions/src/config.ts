@@ -7,11 +7,11 @@ export const TIME_ZONE = 'Asia/Qatar';
 /** Host that serves invite links: https://<host>/j/<token>. */
 export function inviteHost(): string {
   if (process.env.INVITE_HOST) return process.env.INVITE_HOST;
-  const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || 'split-up-cd996';
+  const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || 'split-up-f4f1d';
   return `${project}.web.app`;
 }
 
-export const APP_NAME = 'SplitRoom';
+export const APP_NAME = 'SplitUp';
 
 /** Supported currencies and how many decimals their minor unit has. */
 export const CURRENCIES: Record<string, number> = {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in to SplitUp</title>
+  <style>
+    :root { --bg: #f4f6f3; --card: #ffffff; --ink: #1a1f1c; --muted: #55605a; --accent: #0b6e4f; --on-accent: #ffffff; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0d1110; --card: #151b19; --ink: #e6ebe7; --muted: #a3ada7; --accent: #7fddb3; --on-accent: #0d1110; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
+    main { width: 100%; max-width: 420px; background: var(--card); border-radius: 28px; padding: 32px 24px; text-align: center; }
+    .mark { width: 64px; height: 64px; border-radius: 20px; margin: 0 auto 16px; display: grid; place-items: center;
+      background: linear-gradient(135deg, #0b6e4f, #1fa597); color: #fff; font-size: 30px; font-weight: 800; }
+    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.5px; }
+    p { margin: 0 0 16px; color: var(--muted); }
+    .btn { display: block; padding: 15px 18px; border-radius: 14px; font-weight: 700; text-decoration: none; margin-top: 10px; }
+    .primary { background: var(--accent); color: var(--on-accent); }
+    .secondary { border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); color: var(--ink); }
+    .code { font: 800 28px/1 ui-monospace, Menlo, monospace; letter-spacing: 6px; margin: 4px 0 18px; color: var(--accent); }
+    small { display: block; margin-top: 18px; color: var(--muted); }
+    small a { color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <div class="mark">↯</div>
+  <h1>Open this on your phone</h1>
+  <p>This sign-in link works in the SplitUp app. Open the email on the Android phone where SplitUp is installed and tap the link there.</p>
+  <a class="btn secondary" href="https://play.google.com/store/apps/details?id=com.splitroom.app">Get the app on Google Play</a>
+  <small><a href="/privacy.html">Privacy policy</a></small>
+</main>
+</body>
+</html>

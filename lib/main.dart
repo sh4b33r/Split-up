@@ -38,21 +38,49 @@ Future<void> main() async {
       FirebaseFunctions.instanceFor(region: AppConfig.functionsRegion).useFunctionsEmulator(host, 5001);
       await FirebaseStorage.instance.useStorageEmulator(host, 9199);
     } else {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await _initFirebase();
     }
   } on UnsupportedError catch (e) {
     runApp(SetupNeededApp(message: e.message ?? 'Firebase is not configured for this platform.'));
+    return;
+  } catch (e) {
+    runApp(SetupNeededApp(message: 'Could not connect to Firebase ($e).'));
     return;
   }
   // Lets browser automation and screen readers see the web app straight away.
   if (kIsWeb && const bool.fromEnvironment('FORCE_SEMANTICS')) {
     SemanticsBinding.instance.ensureSemantics();
   }
-  runApp(const SplitRoomApp());
+  runApp(const SplitUpApp());
 }
 
-class SplitRoomApp extends StatelessWidget {
-  const SplitRoomApp({super.key});
+/// Uses lib/firebase_options.dart when it has been generated. Until then,
+/// Android and iOS fall back to their own config files
+/// (android/app/google-services.json, ios/Runner/GoogleService-Info.plist),
+/// so dropping those in is enough to run on a phone.
+Future<void> _initFirebase() async {
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } on UnsupportedError {
+    final mobile =
+        !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+    if (!mobile) rethrow;
+    try {
+      await Firebase.initializeApp();
+    } catch (_) {
+      throw UnsupportedError(
+        defaultTargetPlatform == TargetPlatform.android
+            ? 'Put google-services.json (Firebase console > Project settings > Your apps > Android app '
+                  'com.splitroom.app) in android/app/, then run the app again.'
+            : 'Put GoogleService-Info.plist (Firebase console > Project settings > Your apps > Apple app '
+                  'com.splitroom.app) in ios/Runner/ and add it to the Runner target in Xcode.',
+      );
+    }
+  }
+}
+
+class SplitUpApp extends StatelessWidget {
+  const SplitUpApp({super.key});
 
   @override
   Widget build(BuildContext context) {

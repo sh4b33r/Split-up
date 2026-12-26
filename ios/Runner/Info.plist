@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>SplitRoom</string>
+	<string>SplitUp</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -95,14 +95,15 @@ class AuthService extends GetxService {
   // ---- sign in ---------------------------------------------------------------
 
   ActionCodeSettings get _linkSettings => ActionCodeSettings(
-    // On the web the link comes back to this same site; on phones it opens
-    // the app through the hosting domain (see AndroidManifest / entitlements).
+    // On phones the emailed link goes through Firebase's own hosting domain
+    // (<project>.firebaseapp.com/__/auth/links), which opens the app (see
+    // AndroidManifest / entitlements). No linkDomain: Firebase refuses its
+    // default web.app / firebaseapp.com domains there and uses them by itself.
     url: kIsWeb ? '${Uri.base.origin}/' : 'https://${AppConfig.inviteHost}/finish-sign-in',
     handleCodeInApp: true,
     androidPackageName: AppConfig.appId,
     androidInstallApp: true,
     iOSBundleId: AppConfig.appId,
-    linkDomain: AppConfig.useEmulator ? null : AppConfig.inviteHost,
   );
 
   /// Passwordless: emails a one-tap sign-in link. Works for new and existing accounts.

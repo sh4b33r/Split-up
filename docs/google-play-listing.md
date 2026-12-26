@@ -1,14 +1,14 @@
-# Google Play listing for SplitRoom
+# Google Play listing for SplitUp
 
 Copy these into the Play Console (Grow > Store presence > Main store listing).
 
-**App name:** SplitRoom
+**App name:** SplitUp
 
 **Short description (max 80 characters):**
 Split bills with your flatmates or friends and see who owes whom.
 
 **Full description:**
-SplitRoom keeps shared bills simple. Make a room for your flat, trip or team,
+SplitUp keeps shared bills simple. Make a room for your flat, trip or team,
 invite people with a code, link or email, and split any expense in seconds.
 
 • Split an expense equally, by exact amounts, by percentages or by shares
@@ -21,12 +21,13 @@ invite people with a code, link or email, and split any expense in seconds.
 • Comments, receipt photos, search, stats and CSV export
 • Light and dark themes
 
-SplitRoom never moves money and never asks for your bank or card details:
+SplitUp never moves money and never asks for your bank or card details:
 pay each other however you like, and keep track here.
 
 **Category:** Finance
-**Contact email:** CONTACT_EMAIL
-**Privacy policy:** https://split-up-cd996.web.app/privacy.html
+**Contact email:** borntough0101@gmail.com
+**Privacy policy:** https://sh4b33r.github.io/Split-up-privacypolicy/privacy.html
+**Delete account URL (Data safety):** https://sh4b33r.github.io/Split-up-privacypolicy/delete-account.html
 
 ## Data safety form
 
